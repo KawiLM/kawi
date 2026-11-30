@@ -8,20 +8,24 @@ import numpy as np
 from typing import List, Any
 
 
+def _check_positive_finite(name: str, value: float) -> None:
+    if not np.isfinite(value) or value <= 0:
+        raise ValueError(f"{name} must be a positive finite number, got {value}")
+
+
 class SGD:
     """Stochastic Gradient Descent with optional momentum."""
 
     def __init__(self, parameters: List[Any], lr: float = 0.01, momentum: float = 0.0):
         if not parameters:
             raise ValueError("parameters list cannot be empty")
-        if lr <= 0:
-            raise ValueError(f"lr must be positive, got {lr}")
-        if not (0.0 <= momentum < 1.0):
-            raise ValueError(f"momentum must be in [0, 1), got {momentum}")
+        _check_positive_finite("lr", lr)
+        if not np.isfinite(momentum) or not (0.0 <= momentum < 1.0):
+            raise ValueError(f"momentum must be in [0, 1) and finite, got {momentum}")
 
         self.parameters = parameters
-        self.lr = lr
-        self.momentum = momentum
+        self.lr = float(lr)
+        self.momentum = float(momentum)
         self.velocities = [np.zeros_like(p.data) for p in parameters]
 
     def step(self):
@@ -51,17 +55,20 @@ class Adam:
     ):
         if not parameters:
             raise ValueError("parameters list cannot be empty")
-        if lr <= 0:
-            raise ValueError(f"lr must be positive, got {lr}")
-        if not (0.0 <= betas[0] < 1.0) or not (0.0 <= betas[1] < 1.0):
-            raise ValueError(f"betas must be in [0, 1), got {betas}")
-        if eps <= 0:
-            raise ValueError(f"eps must be positive, got {eps}")
+        _check_positive_finite("lr", lr)
+        if len(betas) != 2:
+            raise ValueError(f"betas must be a 2-tuple, got {betas}")
+        b1, b2 = betas
+        if not np.isfinite(b1) or not (0.0 <= b1 < 1.0):
+            raise ValueError(f"betas[0] must be in [0, 1) and finite, got {b1}")
+        if not np.isfinite(b2) or not (0.0 <= b2 < 1.0):
+            raise ValueError(f"betas[1] must be in [0, 1) and finite, got {b2}")
+        _check_positive_finite("eps", eps)
 
         self.parameters = parameters
-        self.lr = lr
-        self.beta1, self.beta2 = betas
-        self.eps = eps
+        self.lr = float(lr)
+        self.beta1, self.beta2 = float(b1), float(b2)
+        self.eps = float(eps)
         self.t = 0
         self.m = [np.zeros_like(p.data) for p in parameters]
         self.v = [np.zeros_like(p.data) for p in parameters]
