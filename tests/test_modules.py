@@ -317,11 +317,14 @@ def test_optimizer_validation():
 
 
 def test_fit_invalid_optimizer_name():
+    """Unsupported optimizer_name must raise ValueError (not silently fall back)."""
     X, y = make_moons(n_samples=20, random_state=0)
     model = Sequential(Linear(2, 4), Linear(4, 2))
     loader = DataLoader(X, y, batch_size=10, shuffle=False)
-    with pytest.raises(ValueError):
-        fit(model, loader, epochs=1, lr=-1.0, verbose=False)
+    with pytest.raises(ValueError, match="Unsupported optimizer_name"):
+        fit(model, loader, epochs=1, optimizer_name="rmsprop", verbose=False)
+    with pytest.raises(ValueError, match="Unsupported optimizer_name"):
+        fit(model, loader, epochs=1, optimizer_name="SGDX", verbose=False)
 
 
 def test_make_moons_odd_samples():
@@ -421,19 +424,94 @@ def test_metric_aggregation_exact():
     np.testing.assert_allclose(metrics["loss"], expected_loss, rtol=1e-5, atol=1e-6)
 
 
-def test_full_experiment_reproducibility():
-    def run_once():
-        X, y = make_moons(n_samples=60, noise=0.1, random_state=123)
-        model = Sequential(Linear(2, 8), ReLU(), Linear(8, 2))
-        for p in model.parameters():
-            p.data = np.zeros_like(p.data)
-        loader = DataLoader(X, y, batch_size=16, shuffle=True, random_state=456)
-        return fit(model, loader, epochs=5, lr=0.1, verbose=False)
+def test_train_one_epoch_metric_aggregation_exact():
+    """
+    Deterministic verification that train_one_epoch uses sample-weighted
+    aggregation (final smaller batch is not over-weighted).
+    """
+    X = np.zeros((5, 2), dtype=np.float32)
+    y = np.array([0, 0, 1, 1, 0], dtype=np.int64)
 
-    h1 = run_once()
-    h2 = run_once()
+    class ConstModel:
+        def __init__(self):
+            self.training = True
+        def train(self): self.training = True
+        def eval(self): self.training = False
+        def zero_grad(self): pass
+        def parameters(self):
+            from laucaa.nn.modules import Parameter
+            return [Parameter(np.zeros(1, dtype=np.float32))]
+        def __call__(self, x):
+            out = np.zeros((len(x), 2), dtype=np.float32)
+            out[:, 0] = 10.0
+            out[:, 1] = -10.0
+            return out
+        def backward(self, g): return g
+
+    model = ConstModel()
+    loader = DataLoader(X, y, batch_size=2, shuffle=False)
+    loss_fn = CrossEntropyLoss()
+
+    class DummyOpt:
+        def zero_grad(self): pass
+        def step(self): pass
+
+    metrics = train_one_epoch(model, loader, loss_fn, DummyOpt())
+
+    expected_acc = 3 / 5
+    logits0 = np.array([[10.0, -10.0]], dtype=np.float32)
+    loss_correct = loss_fn(logits0, np.array([0], dtype=np.int64))
+    loss_wrong = loss_fn(logits0, np.array([1], dtype=np.int64))
+    expected_loss = (3 * loss_correct + 2 * loss_wrong) / 5
+
+    np.testing.assert_allclose(metrics["accuracy"], expected_acc, atol=1e-6)
+    np.testing.assert_allclose(metrics["loss"], expected_loss, rtol=1e-5, atol=1e-6)
+
+
+def test_full_experiment_reproducibility():
+    """
+    Two independent runs that share the same local RNGs for
+    initialization, data generation and shuffling must produce
+    identical nonzero initial parameters and identical training histories.
+    """
+    def build_and_train(seed_init: int, seed_data: int, seed_loader: int):
+        rng_init = np.random.default_rng(seed_init)
+        X, y = make_moons(n_samples=60, noise=0.1, random_state=seed_data)
+        model = Sequential(
+            Linear(2, 8, rng=rng_init),
+            ReLU(),
+            Linear(8, 2, rng=rng_init),
+        )
+        init_weights = [p.data.copy() for p in model.parameters()]
+        loader = DataLoader(X, y, batch_size=16, shuffle=True, random_state=seed_loader)
+        history = fit(model, loader, epochs=5, lr=0.1, verbose=False)
+        final_weights = [p.data.copy() for p in model.parameters()]
+        return init_weights, final_weights, history
+
+    init1, final1, h1 = build_and_train(11, 22, 33)
+    init2, final2, h2 = build_and_train(11, 22, 33)
+
+    for i, (a, b) in enumerate(zip(init1, init2)):
+        np.testing.assert_array_equal(a, b)
+        if a.ndim == 2:  # weight matrix
+            assert not np.allclose(a, 0.0), "weight initialization must not be all zeros"
+
+    for a, b in zip(final1, final2):
+        np.testing.assert_allclose(a, b, atol=1e-7)
     np.testing.assert_allclose(h1["train_loss"], h2["train_loss"], atol=1e-7)
     np.testing.assert_allclose(h1["train_acc"], h2["train_acc"], atol=1e-7)
+
+
+def test_initialization_does_not_touch_global_rng():
+    """Linear(..., rng=...) must leave the global NumPy RNG state unchanged."""
+    np.random.seed(12345)
+    state_before = np.random.get_state()
+    rng = np.random.default_rng(99)
+    _ = Linear(4, 8, rng=rng)
+    state_after = np.random.get_state()
+    assert state_before[0] == state_after[0]
+    np.testing.assert_array_equal(state_before[1], state_after[1])
+    assert state_before[2:] == state_after[2:]
 
 
 def test_end_to_end_training():
