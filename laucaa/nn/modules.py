@@ -1,0 +1,186 @@
+"""
+Core neural network modules implemented from first principles.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+from typing import List, Optional
+from laucaa.core.tensor import kaiming_uniform, zeros
+
+
+class Parameter:
+    """Simple parameter container that holds data and gradient."""
+
+    def __init__(self, data: np.ndarray):
+        self.data = data
+        self.grad: Optional[np.ndarray] = None
+
+    def __array__(self):
+        return self.data
+
+    @property
+    def shape(self):
+        return self.data.shape
+
+
+class Module:
+    """Base class for all neural network modules."""
+
+    def parameters(self) -> List:
+        raise NotImplementedError
+
+    def zero_grad(self):
+        for p in self.parameters():
+            p.grad = None
+
+    def train(self):
+        self.training = True
+
+    def eval(self):
+        self.training = False
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
+
+class Linear(Module):
+    """Fully-connected (dense) layer: y = x @ W + b"""
+
+    def __init__(self, in_features: int, out_features: int, bias: bool = True):
+        self.in_features = in_features
+        self.out_features = out_features
+        self.weight = Parameter(kaiming_uniform((in_features, out_features)))
+        self.bias = Parameter(zeros((out_features,))) if bias else None
+        self.training = True
+        self._cache = {}
+
+    def forward(self, x: np.ndarray) -> np.ndarray:
+        self._cache["x"] = x
+        out = x @ self.weight.data
+        if self.bias is not None:
+            out = out + self.bias.data
+        return out
+
+    def backward(self, grad_output: np.ndarray) -> np.ndarray:
+        x = self._cache["x"]
+        self.weight.grad = x.T @ grad_output
+        if self.bias is not None:
+            self.bias.grad = np.sum(grad_output, axis=0)
+        grad_input = grad_output @ self.weight.data.T
+        return grad_input
+
+    def parameters(self) -> List:
+        params = [self.weight]
+        if self.bias is not None:
+            params.append(self.bias)
+        return params
+
+
+class ReLU(Module):
+    def __init__(self):
+        self._cache = {}
+        self.training = True
+
+    def forward(self, x: np.ndarray) -> np.ndarray:
+        self._cache["mask"] = (x > 0).astype(x.dtype)
+        return x * self._cache["mask"]
+
+    def backward(self, grad_output: np.ndarray) -> np.ndarray:
+        return grad_output * self._cache["mask"]
+
+    def parameters(self) -> List:
+        return []
+
+
+class Sigmoid(Module):
+    def __init__(self):
+        self._cache = {}
+        self.training = True
+
+    def forward(self, x: np.ndarray) -> np.ndarray:
+        out = 1.0 / (1.0 + np.exp(-np.clip(x, -50, 50)))
+        self._cache["out"] = out
+        return out
+
+    def backward(self, grad_output: np.ndarray) -> np.ndarray:
+        s = self._cache["out"]
+        return grad_output * s * (1.0 - s)
+
+    def parameters(self) -> List:
+        return []
+
+
+class Tanh(Module):
+    def __init__(self):
+        self._cache = {}
+        self.training = True
+
+    def forward(self, x: np.ndarray) -> np.ndarray:
+        out = np.tanh(x)
+        self._cache["out"] = out
+        return out
+
+    def backward(self, grad_output: np.ndarray) -> np.ndarray:
+        t = self._cache["out"]
+        return grad_output * (1.0 - t ** 2)
+
+    def parameters(self) -> List:
+        return []
+
+
+class Softmax(Module):
+    def __init__(self):
+        self._cache = {}
+        self.training = True
+
+    def forward(self, x: np.ndarray) -> np.ndarray:
+        x_shifted = x - np.max(x, axis=-1, keepdims=True)
+        exp_x = np.exp(x_shifted)
+        out = exp_x / np.sum(exp_x, axis=-1, keepdims=True)
+        self._cache["out"] = out
+        return out
+
+    def backward(self, grad_output: np.ndarray) -> np.ndarray:
+        s = self._cache["out"]
+        return grad_output * s * (1.0 - s)
+
+    def parameters(self) -> List:
+        return []
+
+
+class Sequential(Module):
+    def __init__(self, *modules: Module):
+        self.modules = list(modules)
+        self.training = True
+
+    def forward(self, x: np.ndarray) -> np.ndarray:
+        for m in self.modules:
+            x = m(x)
+        return x
+
+    def backward(self, grad_output: np.ndarray) -> np.ndarray:
+        for m in reversed(self.modules):
+            if hasattr(m, "backward"):
+                grad_output = m.backward(grad_output)
+        return grad_output
+
+    def parameters(self) -> List:
+        params = []
+        for m in self.modules:
+            params.extend(m.parameters())
+        return params
+
+    def zero_grad(self):
+        for m in self.modules:
+            m.zero_grad()
+
+    def train(self):
+        self.training = True
+        for m in self.modules:
+            m.train()
+
+    def eval(self):
+        self.training = False
+        for m in self.modules:
+            m.eval()
