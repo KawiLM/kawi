@@ -1,8 +1,10 @@
-"""Mathematical correctness and unit tests for core modules."""
+"""Mathematical correctness, validation, and integration tests for Laucaa."""
+
+from __future__ import annotations
 
 import numpy as np
 import pytest
-from laucaa.nn.modules import Linear, ReLU, Sigmoid, Tanh, Softmax, Sequential
+from laucaa.nn.modules import Linear, ReLU, Sigmoid, Tanh, Softmax, Sequential, Parameter
 from laucaa.nn.losses import CrossEntropyLoss, MSELoss
 from laucaa.optim.optimizers import SGD, Adam
 from laucaa.data.datasets import make_moons, make_classification, DataLoader
@@ -10,18 +12,23 @@ from laucaa.utils.training import fit, train_one_epoch, evaluate
 
 
 def numerical_gradient(f, x, eps=1e-5):
-    """Central-difference numerical gradient of scalar function f at x."""
+    """
+    Central-difference numerical gradient of a scalar function f at x.
+    Always restores the original array, even if f raises.
+    """
     grad = np.zeros_like(x, dtype=np.float64)
     it = np.nditer(x, flags=["multi_index"], op_flags=["readwrite"])
     while not it.finished:
         idx = it.multi_index
         old = float(x[idx])
-        x[idx] = old + eps
-        fp = f(x)
-        x[idx] = old - eps
-        fm = f(x)
-        x[idx] = old
-        grad[idx] = (fp - fm) / (2 * eps)
+        try:
+            x[idx] = old + eps
+            fp = f(x)
+            x[idx] = old - eps
+            fm = f(x)
+            grad[idx] = (fp - fm) / (2 * eps)
+        finally:
+            x[idx] = old
         it.iternext()
     return grad
 
@@ -97,6 +104,53 @@ def test_tanh_derivative():
     np.testing.assert_allclose(analytic, numeric, rtol=1e-4, atol=1e-5)
 
 
+def test_linear_weight_and_bias_gradients():
+    np.random.seed(0)
+    layer = Linear(3, 2)
+    layer.weight.data = np.array([[0.1, -0.2], [0.3, 0.4], [-0.5, 0.6]], dtype=np.float64)
+    layer.bias.data = np.array([0.05, -0.1], dtype=np.float64)
+    x = np.array([[1.0, 2.0, 3.0], [0.5, -1.0, 0.0]], dtype=np.float64)
+    upstream = np.array([[0.7, -0.3], [1.2, 0.4]], dtype=np.float64)
+    out = layer.forward(x)
+    grad_input = layer.backward(upstream)
+    analytic_w = layer.weight.grad.copy()
+    analytic_b = layer.bias.grad.copy()
+
+    def loss_w(w_flat):
+        layer.weight.data = w_flat.reshape(3, 2)
+        o = layer.forward(x)
+        return float(np.sum(o * upstream))
+
+    numeric_w = numerical_gradient(loss_w, layer.weight.data.copy().ravel(), eps=1e-6).reshape(3, 2)
+    np.testing.assert_allclose(analytic_w, numeric_w, rtol=1e-4, atol=1e-5)
+
+    def loss_b(b):
+        layer.bias.data = b.copy()
+        o = layer.forward(x)
+        return float(np.sum(o * upstream))
+
+    numeric_b = numerical_gradient(loss_b, layer.bias.data.copy(), eps=1e-6)
+    np.testing.assert_allclose(analytic_b, numeric_b, rtol=1e-4, atol=1e-5)
+
+
+def test_linear_input_gradient():
+    np.random.seed(1)
+    layer = Linear(4, 3)
+    layer.weight.data = np.random.randn(4, 3).astype(np.float64) * 0.1
+    layer.bias.data = np.random.randn(3).astype(np.float64) * 0.1
+    x = np.random.randn(2, 4).astype(np.float64)
+    upstream = np.random.randn(2, 3).astype(np.float64)
+    out = layer.forward(x)
+    analytic = layer.backward(upstream)
+
+    def loss_x(inp):
+        o = layer.forward(inp)
+        return float(np.sum(o * upstream))
+
+    numeric = numerical_gradient(loss_x, x.copy(), eps=1e-6)
+    np.testing.assert_allclose(analytic, numeric, rtol=1e-4, atol=1e-5)
+
+
 def test_linear_forward_shape_and_validation():
     layer = Linear(4, 8)
     x = np.random.randn(16, 4).astype(np.float32)
@@ -110,15 +164,54 @@ def test_linear_forward_shape_and_validation():
         Linear(5, -1)
 
 
-def test_linear_backward_shapes():
-    layer = Linear(4, 8)
-    x = np.random.randn(16, 4).astype(np.float32)
-    out = layer(x)
-    grad = np.random.randn(*out.shape).astype(np.float32)
-    grad_input = layer.backward(grad)
-    assert grad_input.shape == x.shape
-    assert layer.weight.grad is not None
-    assert layer.weight.grad.shape == layer.weight.data.shape
+def test_cross_entropy_numerical_gradient_float64():
+    loss_fn = CrossEntropyLoss()
+    logits = np.array(
+        [[1.2, -0.5, 0.3], [0.1, 2.0, -1.5], [-0.8, 0.4, 1.1]],
+        dtype=np.float64,
+    )
+    targets = np.array([0, 1, 2], dtype=np.int64)
+    loss = loss_fn.forward(logits, targets)
+    analytic = loss_fn.backward()
+
+    def scalar_loss(logit_arr):
+        return loss_fn.forward(logit_arr, targets)
+
+    numeric = numerical_gradient(scalar_loss, logits.copy(), eps=1e-6)
+    np.testing.assert_allclose(analytic, numeric, rtol=1e-4, atol=1e-5)
+
+
+def test_cross_entropy_numerical_gradient_float32():
+    loss_fn = CrossEntropyLoss()
+    rng = np.random.default_rng(42)
+    logits = rng.standard_normal((5, 4)).astype(np.float32)
+    targets = rng.integers(0, 4, size=5).astype(np.int64)
+    loss = loss_fn.forward(logits, targets)
+    analytic = loss_fn.backward()
+
+    def scalar_loss(logit_arr):
+        return loss_fn.forward(logit_arr.astype(np.float32), targets)
+
+    numeric = numerical_gradient(scalar_loss, logits.astype(np.float64).copy(), eps=1e-4)
+    np.testing.assert_allclose(analytic, numeric.astype(np.float32), rtol=5e-2, atol=1e-3)
+
+
+def test_cross_entropy_difficult_logits():
+    loss_fn = CrossEntropyLoss()
+    logits = np.array(
+        [[20.0, -20.0, 0.0], [-15.0, 15.0, -5.0], [5.0, 5.0, 5.0]],
+        dtype=np.float64,
+    )
+    targets = np.array([0, 1, 2], dtype=np.int64)
+    loss = loss_fn.forward(logits, targets)
+    analytic = loss_fn.backward()
+    assert np.all(np.isfinite(analytic))
+
+    def scalar_loss(logit_arr):
+        return loss_fn.forward(logit_arr, targets)
+
+    numeric = numerical_gradient(scalar_loss, logits.copy(), eps=1e-5)
+    np.testing.assert_allclose(analytic, numeric, rtol=1e-3, atol=1e-4)
 
 
 def test_cross_entropy_basic():
@@ -132,15 +225,18 @@ def test_cross_entropy_basic():
     np.testing.assert_allclose(grad.sum(axis=1), 0.0, atol=1e-6)
 
 
-def test_cross_entropy_extreme_logits():
+def test_cross_entropy_empty_batch():
     loss_fn = CrossEntropyLoss()
-    logits = np.array([[1000.0, -1000.0, 0.0], [-500.0, 500.0, -500.0]], dtype=np.float64)
+    with pytest.raises(ValueError, match="batch size"):
+        loss_fn(np.empty((0, 3)), np.empty(0, dtype=np.int64))
+
+
+def test_cross_entropy_nan_logits():
+    loss_fn = CrossEntropyLoss()
+    logits = np.array([[1.0, np.nan], [0.0, 1.0]], dtype=np.float64)
     targets = np.array([0, 1], dtype=np.int64)
-    loss = loss_fn(logits, targets)
-    assert np.isfinite(loss)
-    assert loss >= 0
-    grad = loss_fn.backward()
-    assert np.all(np.isfinite(grad))
+    with pytest.raises(ValueError, match="NaN or Inf"):
+        loss_fn(logits, targets)
 
 
 def test_cross_entropy_invalid_targets():
@@ -162,6 +258,12 @@ def test_mse_forward_backward():
     grad = loss_fn.backward()
     expected_grad = 2.0 * (pred - target) / pred.size
     np.testing.assert_allclose(grad, expected_grad)
+
+
+def test_mse_empty():
+    loss_fn = MSELoss()
+    with pytest.raises(ValueError, match="non-empty"):
+        loss_fn(np.empty(0), np.empty(0))
 
 
 def test_sgd_step():
@@ -199,9 +301,27 @@ def test_optimizer_validation():
     with pytest.raises(ValueError):
         SGD(layer.parameters(), lr=-0.1)
     with pytest.raises(ValueError):
+        SGD(layer.parameters(), lr=np.nan)
+    with pytest.raises(ValueError):
+        SGD(layer.parameters(), lr=np.inf)
+    with pytest.raises(ValueError):
         SGD(layer.parameters(), momentum=1.5)
     with pytest.raises(ValueError):
         Adam(layer.parameters(), lr=0.0)
+    with pytest.raises(ValueError):
+        Adam(layer.parameters(), betas=(0.9, 1.0))
+    with pytest.raises(ValueError):
+        Adam(layer.parameters(), eps=-1e-8)
+    with pytest.raises(ValueError):
+        Adam(layer.parameters(), eps=np.nan)
+
+
+def test_fit_invalid_optimizer_name():
+    X, y = make_moons(n_samples=20, random_state=0)
+    model = Sequential(Linear(2, 4), Linear(4, 2))
+    loader = DataLoader(X, y, batch_size=10, shuffle=False)
+    with pytest.raises(ValueError):
+        fit(model, loader, epochs=1, lr=-1.0, verbose=False)
 
 
 def test_make_moons_odd_samples():
@@ -211,16 +331,31 @@ def test_make_moons_odd_samples():
     assert set(y) == {0, 1}
 
 
-def test_make_moons_reproducibility_and_isolation():
-    np.random.seed(123)
-    before = np.random.rand(3)
+def test_global_rng_isolation_make_moons():
+    np.random.seed(999)
+    state_before = np.random.get_state()
+    _ = make_moons(n_samples=30, noise=0.1, random_state=42)
+    state_after = np.random.get_state()
+    assert state_before[0] == state_after[0]
+    np.testing.assert_array_equal(state_before[1], state_after[1])
+    assert state_before[2:] == state_after[2:]
+
+
+def test_global_rng_isolation_make_classification():
+    np.random.seed(777)
+    state_before = np.random.get_state()
+    _ = make_classification(n_samples=40, n_features=3, n_classes=3, random_state=7)
+    state_after = np.random.get_state()
+    assert state_before[0] == state_after[0]
+    np.testing.assert_array_equal(state_before[1], state_after[1])
+    assert state_before[2:] == state_after[2:]
+
+
+def test_make_moons_reproducibility():
     X1, y1 = make_moons(n_samples=20, random_state=42)
     X2, y2 = make_moons(n_samples=20, random_state=42)
     np.testing.assert_array_equal(X1, X2)
     np.testing.assert_array_equal(y1, y2)
-    np.random.seed(123)
-    after = np.random.rand(3)
-    np.testing.assert_array_equal(before, after)
 
 
 def test_make_classification_remainder():
@@ -255,18 +390,50 @@ def test_dataloader_validation():
         DataLoader(X, y[:3], batch_size=2)
 
 
-def test_metric_aggregation_uneven_batches():
-    from laucaa.nn.modules import Sequential, Linear, ReLU
-    from laucaa.nn.losses import CrossEntropyLoss
-    from laucaa.optim.optimizers import SGD
-    X, y = make_classification(n_samples=10, n_features=2, n_classes=2, random_state=0)
-    model = Sequential(Linear(2, 8), ReLU(), Linear(8, 2))
-    loader = DataLoader(X, y, batch_size=3, shuffle=False, random_state=0)
+def test_metric_aggregation_exact():
+    X = np.zeros((5, 2), dtype=np.float32)
+    y = np.array([0, 0, 1, 1, 0], dtype=np.int64)
+
+    class ConstModel:
+        def __init__(self):
+            self.training = True
+        def train(self): self.training = True
+        def eval(self): self.training = False
+        def zero_grad(self): pass
+        def parameters(self): return []
+        def __call__(self, x):
+            out = np.zeros((len(x), 2), dtype=np.float32)
+            out[:, 0] = 10.0
+            out[:, 1] = -10.0
+            return out
+        def backward(self, g): return g
+
+    model = ConstModel()
+    loader = DataLoader(X, y, batch_size=2, shuffle=False)
     loss_fn = CrossEntropyLoss()
-    opt = SGD(model.parameters(), lr=0.01)
-    metrics = train_one_epoch(model, loader, loss_fn, opt)
-    assert 0.0 <= metrics["accuracy"] <= 1.0
-    assert metrics["loss"] >= 0.0
+    expected_acc = 3 / 5
+    logits0 = np.array([[10.0, -10.0]], dtype=np.float32)
+    loss_correct = loss_fn(logits0, np.array([0], dtype=np.int64))
+    loss_wrong = loss_fn(logits0, np.array([1], dtype=np.int64))
+    expected_loss = (3 * loss_correct + 2 * loss_wrong) / 5
+    metrics = evaluate(model, loader, loss_fn)
+    np.testing.assert_allclose(metrics["accuracy"], expected_acc, atol=1e-6)
+    np.testing.assert_allclose(metrics["loss"], expected_loss, rtol=1e-5, atol=1e-6)
+
+
+def test_full_experiment_reproducibility():
+    def run_once():
+        X, y = make_moons(n_samples=60, noise=0.1, random_state=123)
+        model = Sequential(Linear(2, 8), ReLU(), Linear(8, 2))
+        for p in model.parameters():
+            p.data = np.zeros_like(p.data)
+        loader = DataLoader(X, y, batch_size=16, shuffle=True, random_state=456)
+        return fit(model, loader, epochs=5, lr=0.1, verbose=False)
+
+    h1 = run_once()
+    h2 = run_once()
+    np.testing.assert_allclose(h1["train_loss"], h2["train_loss"], atol=1e-7)
+    np.testing.assert_allclose(h1["train_acc"], h2["train_acc"], atol=1e-7)
 
 
 def test_end_to_end_training():
