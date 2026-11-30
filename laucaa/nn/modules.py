@@ -5,7 +5,7 @@ Core neural network modules implemented from first principles.
 from __future__ import annotations
 
 import numpy as np
-from typing import List, Optional
+from typing import List, Optional, Sequence, Union
 from laucaa.core.tensor import kaiming_uniform, zeros
 
 
@@ -13,6 +13,8 @@ class Parameter:
     """Simple parameter container that holds data and gradient."""
 
     def __init__(self, data: np.ndarray):
+        if not isinstance(data, np.ndarray):
+            raise TypeError("Parameter data must be a numpy.ndarray")
         self.data = data
         self.grad: Optional[np.ndarray] = None
 
@@ -48,6 +50,10 @@ class Linear(Module):
     """Fully-connected (dense) layer: y = x @ W + b"""
 
     def __init__(self, in_features: int, out_features: int, bias: bool = True):
+        if not isinstance(in_features, int) or in_features <= 0:
+            raise ValueError(f"in_features must be a positive integer, got {in_features}")
+        if not isinstance(out_features, int) or out_features <= 0:
+            raise ValueError(f"out_features must be a positive integer, got {out_features}")
         self.in_features = in_features
         self.out_features = out_features
         self.weight = Parameter(kaiming_uniform((in_features, out_features)))
@@ -56,6 +62,12 @@ class Linear(Module):
         self._cache = {}
 
     def forward(self, x: np.ndarray) -> np.ndarray:
+        if x.ndim != 2:
+            raise ValueError(f"Linear expects 2D input (batch, features), got shape {x.shape}")
+        if x.shape[1] != self.in_features:
+            raise ValueError(
+                f"Linear input feature dim {x.shape[1]} does not match in_features={self.in_features}"
+            )
         self._cache["x"] = x
         out = x @ self.weight.data
         if self.bias is not None:
@@ -99,9 +111,14 @@ class Sigmoid(Module):
         self.training = True
 
     def forward(self, x: np.ndarray) -> np.ndarray:
-        out = 1.0 / (1.0 + np.exp(-np.clip(x, -50, 50)))
-        self._cache["out"] = out
-        return out
+        # Numerically stable sigmoid
+        out = np.empty_like(x, dtype=np.float64 if x.dtype == np.float64 else np.float32)
+        pos = x >= 0
+        out[pos] = 1.0 / (1.0 + np.exp(-x[pos]))
+        exp_x = np.exp(x[~pos])
+        out[~pos] = exp_x / (1.0 + exp_x)
+        self._cache["out"] = out.astype(x.dtype, copy=False)
+        return self._cache["out"]
 
     def backward(self, grad_output: np.ndarray) -> np.ndarray:
         s = self._cache["out"]
@@ -130,6 +147,14 @@ class Tanh(Module):
 
 
 class Softmax(Module):
+    """
+    Softmax along the last dimension.
+
+    Forward is numerically stable.
+    Backward implements the correct vector-Jacobian product:
+        grad_input = s * (grad_output - sum(grad_output * s, axis=-1, keepdims=True))
+    """
+
     def __init__(self):
         self._cache = {}
         self.training = True
@@ -143,7 +168,9 @@ class Softmax(Module):
 
     def backward(self, grad_output: np.ndarray) -> np.ndarray:
         s = self._cache["out"]
-        return grad_output * s * (1.0 - s)
+        # Correct VJP for softmax
+        sum_term = np.sum(grad_output * s, axis=-1, keepdims=True)
+        return s * (grad_output - sum_term)
 
     def parameters(self) -> List:
         return []
@@ -151,6 +178,8 @@ class Softmax(Module):
 
 class Sequential(Module):
     def __init__(self, *modules: Module):
+        if not modules:
+            raise ValueError("Sequential requires at least one module")
         self.modules = list(modules)
         self.training = True
 
