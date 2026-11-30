@@ -5,7 +5,7 @@ A pure-Python toolkit for understanding and building neural networks
 from first principles on modest hardware.
 """
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 __author__ = "aryasep-a"
 
 from laucaa.nn.modules import Linear, ReLU, Sigmoid, Tanh, Softmax, Sequential

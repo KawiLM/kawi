@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "laucaa"
-version = "0.1.1"
+version = "0.1.2"
 description = "Local AI Computation & Architecture Atelier — a pure-Python toolkit for understanding and building neural networks from first principles on modest hardware."
 readme = "README.md"
 requires-python = ">=3.10"
