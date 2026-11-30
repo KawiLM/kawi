@@ -1,17 +1,113 @@
-"""Basic unit tests for core modules."""
+"""Mathematical correctness and unit tests for core modules."""
 
 import numpy as np
 import pytest
-from laucaa.nn.modules import Linear, ReLU, Sequential
-from laucaa.nn.losses import CrossEntropyLoss
+from laucaa.nn.modules import Linear, ReLU, Sigmoid, Tanh, Softmax, Sequential
+from laucaa.nn.losses import CrossEntropyLoss, MSELoss
 from laucaa.optim.optimizers import SGD, Adam
+from laucaa.data.datasets import make_moons, make_classification, DataLoader
+from laucaa.utils.training import fit, train_one_epoch, evaluate
 
 
-def test_linear_forward_shape():
+def numerical_gradient(f, x, eps=1e-5):
+    """Central-difference numerical gradient of scalar function f at x."""
+    grad = np.zeros_like(x, dtype=np.float64)
+    it = np.nditer(x, flags=["multi_index"], op_flags=["readwrite"])
+    while not it.finished:
+        idx = it.multi_index
+        old = float(x[idx])
+        x[idx] = old + eps
+        fp = f(x)
+        x[idx] = old - eps
+        fm = f(x)
+        x[idx] = old
+        grad[idx] = (fp - fm) / (2 * eps)
+        it.iternext()
+    return grad
+
+
+def test_softmax_forward_sums_to_one():
+    sm = Softmax()
+    x = np.random.randn(8, 5).astype(np.float32)
+    out = sm(x)
+    assert out.shape == x.shape
+    np.testing.assert_allclose(out.sum(axis=-1), 1.0, atol=1e-6)
+
+
+def test_softmax_backward_correctness():
+    sm = Softmax()
+    x = np.random.randn(4, 6).astype(np.float64) * 0.5
+    out = sm.forward(x)
+    upstream = np.random.randn(*out.shape).astype(np.float64)
+    analytic = sm.backward(upstream)
+
+    def scalar_fn(inp):
+        s = Softmax()
+        o = s.forward(inp)
+        return float(np.sum(o * upstream))
+
+    numeric = numerical_gradient(scalar_fn, x.copy(), eps=1e-6)
+    np.testing.assert_allclose(analytic, numeric, rtol=1e-4, atol=1e-5)
+
+
+def test_softmax_backward_ones_upstream():
+    sm = Softmax()
+    x = np.random.randn(3, 4).astype(np.float32)
+    sm.forward(x)
+    grad = sm.backward(np.ones_like(x))
+    np.testing.assert_allclose(grad, 0.0, atol=1e-6)
+
+
+def test_relu_forward_backward():
+    relu = ReLU()
+    x = np.array([[-2.0, -1e-8, 0.0, 1e-8, 3.0]], dtype=np.float32)
+    out = relu(x)
+    expected = np.array([[0.0, 0.0, 0.0, 1e-8, 3.0]], dtype=np.float32)
+    np.testing.assert_allclose(out, expected)
+    grad = relu.backward(np.ones_like(out))
+    expected_grad = np.array([[0.0, 0.0, 0.0, 1.0, 1.0]], dtype=np.float32)
+    np.testing.assert_allclose(grad, expected_grad)
+
+
+def test_sigmoid_derivative():
+    sig = Sigmoid()
+    x = np.array([[-10.0, -1.0, 0.0, 1.0, 10.0]], dtype=np.float64)
+    out = sig.forward(x)
+    analytic = sig.backward(np.ones_like(out))
+
+    def f(inp):
+        s = Sigmoid()
+        return float(np.sum(s.forward(inp)))
+
+    numeric = numerical_gradient(f, x.copy(), eps=1e-6)
+    np.testing.assert_allclose(analytic, numeric, rtol=1e-4, atol=1e-5)
+
+
+def test_tanh_derivative():
+    th = Tanh()
+    x = np.array([[-2.0, -0.5, 0.0, 0.5, 2.0]], dtype=np.float64)
+    out = th.forward(x)
+    analytic = th.backward(np.ones_like(out))
+
+    def f(inp):
+        t = Tanh()
+        return float(np.sum(t.forward(inp)))
+
+    numeric = numerical_gradient(f, x.copy(), eps=1e-6)
+    np.testing.assert_allclose(analytic, numeric, rtol=1e-4, atol=1e-5)
+
+
+def test_linear_forward_shape_and_validation():
     layer = Linear(4, 8)
     x = np.random.randn(16, 4).astype(np.float32)
     out = layer(x)
     assert out.shape == (16, 8)
+    with pytest.raises(ValueError):
+        layer(np.random.randn(16, 5).astype(np.float32))
+    with pytest.raises(ValueError):
+        Linear(0, 5)
+    with pytest.raises(ValueError):
+        Linear(5, -1)
 
 
 def test_linear_backward_shapes():
@@ -25,25 +121,7 @@ def test_linear_backward_shapes():
     assert layer.weight.grad.shape == layer.weight.data.shape
 
 
-def test_relu():
-    relu = ReLU()
-    x = np.array([[-1.0, 0.0, 2.0]], dtype=np.float32)
-    out = relu(x)
-    assert np.allclose(out, [[0.0, 0.0, 2.0]])
-    grad = relu.backward(np.ones_like(out))
-    assert np.allclose(grad, [[0.0, 0.0, 1.0]])
-
-
-def test_sequential():
-    model = Sequential(Linear(2, 8), ReLU(), Linear(8, 3))
-    x = np.random.randn(10, 2).astype(np.float32)
-    out = model(x)
-    assert out.shape == (10, 3)
-    params = model.parameters()
-    assert len(params) == 4
-
-
-def test_cross_entropy():
+def test_cross_entropy_basic():
     loss_fn = CrossEntropyLoss()
     logits = np.array([[2.0, 0.5, 0.1], [0.1, 0.2, 3.0]], dtype=np.float32)
     targets = np.array([0, 2], dtype=np.int64)
@@ -51,6 +129,39 @@ def test_cross_entropy():
     assert loss > 0
     grad = loss_fn.backward()
     assert grad.shape == logits.shape
+    np.testing.assert_allclose(grad.sum(axis=1), 0.0, atol=1e-6)
+
+
+def test_cross_entropy_extreme_logits():
+    loss_fn = CrossEntropyLoss()
+    logits = np.array([[1000.0, -1000.0, 0.0], [-500.0, 500.0, -500.0]], dtype=np.float64)
+    targets = np.array([0, 1], dtype=np.int64)
+    loss = loss_fn(logits, targets)
+    assert np.isfinite(loss)
+    assert loss >= 0
+    grad = loss_fn.backward()
+    assert np.all(np.isfinite(grad))
+
+
+def test_cross_entropy_invalid_targets():
+    loss_fn = CrossEntropyLoss()
+    logits = np.random.randn(4, 3).astype(np.float32)
+    with pytest.raises(ValueError):
+        loss_fn(logits, np.array([0, 1, 2, 3], dtype=np.int64))
+    with pytest.raises(ValueError):
+        loss_fn(logits, np.array([0, -1, 1, 2], dtype=np.int64))
+
+
+def test_mse_forward_backward():
+    loss_fn = MSELoss()
+    pred = np.array([[1.0, 2.0], [3.0, 4.0]], dtype=np.float32)
+    target = np.array([[1.5, 2.5], [2.5, 3.5]], dtype=np.float32)
+    loss = loss_fn(pred, target)
+    expected = np.mean((pred - target) ** 2)
+    np.testing.assert_allclose(loss, expected)
+    grad = loss_fn.backward()
+    expected_grad = 2.0 * (pred - target) / pred.size
+    np.testing.assert_allclose(grad, expected_grad)
 
 
 def test_sgd_step():
@@ -62,7 +173,6 @@ def test_sgd_step():
     loss = loss_fn(out, targets)
     grad = loss_fn.backward()
     layer.backward(grad)
-
     old_weight = layer.weight.data.copy()
     opt = SGD(layer.parameters(), lr=0.1)
     opt.step()
@@ -78,12 +188,95 @@ def test_adam_step():
     loss = loss_fn(out, targets)
     grad = loss_fn.backward()
     layer.backward(grad)
-
     old_weight = layer.weight.data.copy()
     opt = Adam(layer.parameters(), lr=0.01)
     opt.step()
     assert not np.allclose(layer.weight.data, old_weight)
 
 
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])
+def test_optimizer_validation():
+    layer = Linear(2, 2)
+    with pytest.raises(ValueError):
+        SGD(layer.parameters(), lr=-0.1)
+    with pytest.raises(ValueError):
+        SGD(layer.parameters(), momentum=1.5)
+    with pytest.raises(ValueError):
+        Adam(layer.parameters(), lr=0.0)
+
+
+def test_make_moons_odd_samples():
+    X, y = make_moons(n_samples=5, random_state=0)
+    assert len(X) == 5
+    assert len(y) == 5
+    assert set(y) == {0, 1}
+
+
+def test_make_moons_reproducibility_and_isolation():
+    np.random.seed(123)
+    before = np.random.rand(3)
+    X1, y1 = make_moons(n_samples=20, random_state=42)
+    X2, y2 = make_moons(n_samples=20, random_state=42)
+    np.testing.assert_array_equal(X1, X2)
+    np.testing.assert_array_equal(y1, y2)
+    np.random.seed(123)
+    after = np.random.rand(3)
+    np.testing.assert_array_equal(before, after)
+
+
+def test_make_classification_remainder():
+    X, y = make_classification(n_samples=10, n_classes=3, random_state=0)
+    assert len(X) == 10
+    assert len(y) == 10
+    assert y.min() >= 0 and y.max() < 3
+
+
+def test_make_classification_invalid():
+    with pytest.raises(ValueError):
+        make_classification(n_samples=1, n_classes=2)
+    with pytest.raises(ValueError):
+        make_classification(n_samples=10, n_classes=1)
+
+
+def test_dataloader_uneven_batches():
+    X = np.random.randn(10, 2).astype(np.float32)
+    y = np.arange(10)
+    loader = DataLoader(X, y, batch_size=3, shuffle=False)
+    batches = list(loader)
+    assert len(batches) == 4
+    assert len(batches[-1][0]) == 1
+
+
+def test_dataloader_validation():
+    X = np.random.randn(5, 2).astype(np.float32)
+    y = np.arange(5)
+    with pytest.raises(ValueError):
+        DataLoader(X, y, batch_size=0)
+    with pytest.raises(ValueError):
+        DataLoader(X, y[:3], batch_size=2)
+
+
+def test_metric_aggregation_uneven_batches():
+    from laucaa.nn.modules import Sequential, Linear, ReLU
+    from laucaa.nn.losses import CrossEntropyLoss
+    from laucaa.optim.optimizers import SGD
+    X, y = make_classification(n_samples=10, n_features=2, n_classes=2, random_state=0)
+    model = Sequential(Linear(2, 8), ReLU(), Linear(8, 2))
+    loader = DataLoader(X, y, batch_size=3, shuffle=False, random_state=0)
+    loss_fn = CrossEntropyLoss()
+    opt = SGD(model.parameters(), lr=0.01)
+    metrics = train_one_epoch(model, loader, loss_fn, opt)
+    assert 0.0 <= metrics["accuracy"] <= 1.0
+    assert metrics["loss"] >= 0.0
+
+
+def test_end_to_end_training():
+    X, y = make_moons(n_samples=80, noise=0.1, random_state=0)
+    model = Sequential(Linear(2, 16), ReLU(), Linear(16, 2))
+    loader = DataLoader(X, y, batch_size=16, shuffle=True, random_state=0)
+    history = fit(model, loader, epochs=15, lr=0.1, verbose=False)
+    assert history["train_acc"][-1] > 0.8
+
+
+def test_sequential_empty():
+    with pytest.raises(ValueError):
+        Sequential()

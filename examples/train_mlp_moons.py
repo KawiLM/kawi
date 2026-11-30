@@ -6,11 +6,6 @@ This runs entirely on CPU with NumPy and finishes in a few seconds
 on modest hardware.
 """
 
-import sys
-import os
-
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-
 import numpy as np
 from laucaa import (
     Sequential,
@@ -46,7 +41,7 @@ def main():
     print("\nModel architecture:")
     print("  Linear(2 → 32) → ReLU → Linear(32 → 32) → ReLU → Linear(32 → 2)")
 
-    train_loader = DataLoader(X_train, y_train, batch_size=32, shuffle=True)
+    train_loader = DataLoader(X_train, y_train, batch_size=32, shuffle=True, random_state=0)
     val_loader = DataLoader(X_val, y_val, batch_size=64, shuffle=False)
 
     print("\nTraining...")

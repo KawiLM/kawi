@@ -2,7 +2,7 @@
 
 ## Overview
 
-Laucaa is organized as a small, layered pure-Python package. The design prioritizes readability and educational value while remaining practical for real experimentation on constrained hardware.
+Laucaa is organized as a small, layered pure-Python package. The design prioritizes readability, mathematical correctness, and educational value while remaining practical for real experimentation on constrained hardware.
 
 ## Package Layout
 
@@ -10,8 +10,8 @@ Laucaa is organized as a small, layered pure-Python package. The design prioriti
 laucaa/
 ├── core/           # Low-level helpers (array creation, initializers)
 ├── nn/             # Neural network modules and losses
-│   ├── modules.py  # Linear, activations, Sequential
-│   └── losses.py   # CrossEntropyLoss, MSELoss
+│   ├── modules.py  # Linear, activations, Softmax, Sequential
+│   └── losses.py   # CrossEntropyLoss (stable), MSELoss
 ├── optim/          # Optimizers (SGD, Adam)
 ├── data/           # Dataset generators and DataLoader
 └── utils/          # Training loops and metrics
@@ -28,25 +28,27 @@ Every learnable or computational component follows the contract of `Module`:
 - `parameters()` — return list of parameter objects
 - `zero_grad()` / `train()` / `eval()`
 
-### Manual Differentiation
+### Softmax Backward
 
-v0.1 uses **manual reverse-mode differentiation**. Each module implements its own `backward` method. This is intentional for educational clarity and zero extra dependencies.
-
-### Data Flow in Training
+The Softmax layer implements the correct vector-Jacobian product:
 
 ```
-DataLoader → batch (X, y)
-     ↓
-model.forward(X) → logits
-     ↓
-loss_fn.forward(logits, y) → scalar loss
-     ↓
-loss_fn.backward() → grad_logits
-     ↓
-model.backward(grad_logits) → parameter .grad attributes filled
-     ↓
-optimizer.step() → parameters updated
+grad_input = s * (grad_output - sum(grad_output * s, axis=-1, keepdims=True))
 ```
+
+This is verified against finite-difference numerical gradients.
+
+### Cross-Entropy
+
+`CrossEntropyLoss` computes the loss directly from logits using the log-sum-exp trick for numerical stability. The gradient is the standard `(softmax - one_hot) / batch_size`.
+
+### Metric Aggregation
+
+Training and evaluation loops accumulate loss and accuracy with sample weighting so that a smaller final batch does not receive equal weight to a full batch.
+
+### Randomness
+
+Dataset generators and `DataLoader` use `np.random.default_rng` and do not mutate NumPy’s global random state.
 
 ## Design Decisions
 
@@ -54,9 +56,9 @@ optimizer.step() → parameters updated
 |----------|-----------|
 | NumPy only (core) | Maximum portability and minimal install friction |
 | Manual backward | Educational clarity + zero extra dependencies |
-| Simple Module API | Easy to extend with new layers |
-| No GPU code in v0.1 | Target hardware has only integrated graphics |
-| Synthetic + small data first | Guarantees the examples always run offline and quickly |
+| Local RNG | Reproducibility without global side effects |
+| Sample-weighted metrics | Correct epoch statistics with uneven batches |
+| Explicit validation | Fail early with clear messages |
 
 ## Resource Profile
 
