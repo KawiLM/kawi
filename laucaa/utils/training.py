@@ -1,5 +1,5 @@
 """
-Simple training loop utilities.
+Simple training loop utilities with correct sample-weighted metric aggregation.
 """
 
 from __future__ import annotations
@@ -13,6 +13,11 @@ from laucaa.data.datasets import DataLoader
 
 
 def accuracy(logits: np.ndarray, targets: np.ndarray) -> float:
+    """Fraction of correct predictions in a batch."""
+    if logits.ndim != 2:
+        raise ValueError(f"logits must be 2D, got shape {logits.shape}")
+    if targets.ndim != 1 or targets.shape[0] != logits.shape[0]:
+        raise ValueError("targets must be 1D with length equal to batch size")
     preds = np.argmax(logits, axis=1)
     return float(np.mean(preds == targets))
 
@@ -23,12 +28,19 @@ def train_one_epoch(
     loss_fn: CrossEntropyLoss,
     optimizer,
 ) -> Dict[str, float]:
+    """
+    Train for one epoch.
+
+    Metrics are aggregated with sample weighting so that a smaller final
+    batch does not receive equal weight to a full batch.
+    """
     model.train()
-    total_loss = 0.0
-    total_acc = 0.0
-    n_batches = 0
+    total_loss_sum = 0.0
+    total_correct = 0
+    total_samples = 0
 
     for Xb, yb in loader:
+        batch_size = len(yb)
         logits = model(Xb)
         loss = loss_fn(logits, yb)
 
@@ -37,13 +49,16 @@ def train_one_epoch(
         model.backward(grad)
         optimizer.step()
 
-        total_loss += loss
-        total_acc += accuracy(logits, yb)
-        n_batches += 1
+        total_loss_sum += loss * batch_size
+        total_correct += int(np.sum(np.argmax(logits, axis=1) == yb))
+        total_samples += batch_size
+
+    if total_samples == 0:
+        return {"loss": 0.0, "accuracy": 0.0}
 
     return {
-        "loss": total_loss / max(n_batches, 1),
-        "accuracy": total_acc / max(n_batches, 1),
+        "loss": total_loss_sum / total_samples,
+        "accuracy": total_correct / total_samples,
     }
 
 
@@ -52,21 +67,31 @@ def evaluate(
     loader: DataLoader,
     loss_fn: CrossEntropyLoss,
 ) -> Dict[str, float]:
+    """
+    Evaluate model.
+
+    Metrics are aggregated with sample weighting.
+    """
     model.eval()
-    total_loss = 0.0
-    total_acc = 0.0
-    n_batches = 0
+    total_loss_sum = 0.0
+    total_correct = 0
+    total_samples = 0
 
     for Xb, yb in loader:
+        batch_size = len(yb)
         logits = model(Xb)
         loss = loss_fn(logits, yb)
-        total_loss += loss
-        total_acc += accuracy(logits, yb)
-        n_batches += 1
+
+        total_loss_sum += loss * batch_size
+        total_correct += int(np.sum(np.argmax(logits, axis=1) == yb))
+        total_samples += batch_size
+
+    if total_samples == 0:
+        return {"loss": 0.0, "accuracy": 0.0}
 
     return {
-        "loss": total_loss / max(n_batches, 1),
-        "accuracy": total_acc / max(n_batches, 1),
+        "loss": total_loss_sum / total_samples,
+        "accuracy": total_correct / total_samples,
     }
 
 
@@ -79,8 +104,18 @@ def fit(
     optimizer_name: str = "sgd",
     verbose: bool = True,
 ) -> Dict[str, list]:
+    """
+    High-level training helper.
+    """
+    if not isinstance(epochs, int) or epochs < 1:
+        raise ValueError(f"epochs must be a positive integer, got {epochs}")
+    if lr <= 0:
+        raise ValueError(f"lr must be positive, got {lr}")
+
     loss_fn = CrossEntropyLoss()
     params = model.parameters()
+    if not params:
+        raise ValueError("Model has no parameters to optimize")
 
     if optimizer_name.lower() == "adam":
         optimizer = Adam(params, lr=lr)
@@ -102,9 +137,16 @@ def fit(
             val_metrics = {"loss": None, "accuracy": None}
 
         if verbose:
-            msg = f"Epoch {epoch:3d}/{epochs} | train_loss={train_metrics['loss']:.4f} acc={train_metrics['accuracy']:.4f}"
+            msg = (
+                f"Epoch {epoch:3d}/{epochs} | "
+                f"train_loss={train_metrics['loss']:.4f} "
+                f"acc={train_metrics['accuracy']:.4f}"
+            )
             if val_metrics["loss"] is not None:
-                msg += f" | val_loss={val_metrics['loss']:.4f} acc={val_metrics['accuracy']:.4f}"
+                msg += (
+                    f" | val_loss={val_metrics['loss']:.4f} "
+                    f"acc={val_metrics['accuracy']:.4f}"
+                )
             print(msg)
 
     return history

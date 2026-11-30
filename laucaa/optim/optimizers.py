@@ -12,6 +12,13 @@ class SGD:
     """Stochastic Gradient Descent with optional momentum."""
 
     def __init__(self, parameters: List[Any], lr: float = 0.01, momentum: float = 0.0):
+        if not parameters:
+            raise ValueError("parameters list cannot be empty")
+        if lr <= 0:
+            raise ValueError(f"lr must be positive, got {lr}")
+        if not (0.0 <= momentum < 1.0):
+            raise ValueError(f"momentum must be in [0, 1), got {momentum}")
+
         self.parameters = parameters
         self.lr = lr
         self.momentum = momentum
@@ -42,6 +49,15 @@ class Adam:
         betas: tuple = (0.9, 0.999),
         eps: float = 1e-8,
     ):
+        if not parameters:
+            raise ValueError("parameters list cannot be empty")
+        if lr <= 0:
+            raise ValueError(f"lr must be positive, got {lr}")
+        if not (0.0 <= betas[0] < 1.0) or not (0.0 <= betas[1] < 1.0):
+            raise ValueError(f"betas must be in [0, 1), got {betas}")
+        if eps <= 0:
+            raise ValueError(f"eps must be positive, got {eps}")
+
         self.parameters = parameters
         self.lr = lr
         self.beta1, self.beta2 = betas
