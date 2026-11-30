@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "laucaa"
+version = "0.1.0"
+description = "Local AI Computation & Architecture Atelier — a pure-Python toolkit for understanding and building neural networks from first principles on modest hardware."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [
+    {name = "aryasep-a"}
+]
+keywords = ["ai", "machine-learning", "neural-networks", "from-scratch", "education", "research", "cpu"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Education",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "numpy>=1.24.0",
+]
+
+[project.optional-dependencies]
+viz = ["matplotlib>=3.7.0"]
+dev = ["pytest>=7.0", "pytest-cov"]
+
+[project.urls]
+Homepage = "https://github.com/aryasep-a/Laucaa"
+Repository = "https://github.com/aryasep-a/Laucaa"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["laucaa*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
