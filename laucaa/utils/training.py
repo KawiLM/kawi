@@ -106,21 +106,33 @@ def fit(
 ) -> Dict[str, list]:
     """
     High-level training helper.
+
+    Parameters
+    ----------
+    optimizer_name : str
+        Supported values (case-insensitive): "sgd", "adam".
+        Any other value raises ValueError.
     """
     if not isinstance(epochs, int) or epochs < 1:
         raise ValueError(f"epochs must be a positive integer, got {epochs}")
-    if lr <= 0:
-        raise ValueError(f"lr must be positive, got {lr}")
+    if lr <= 0 or not np.isfinite(lr):
+        raise ValueError(f"lr must be a positive finite number, got {lr}")
 
     loss_fn = CrossEntropyLoss()
     params = model.parameters()
     if not params:
         raise ValueError("Model has no parameters to optimize")
 
-    if optimizer_name.lower() == "adam":
+    name = optimizer_name.lower().strip()
+    if name == "sgd":
+        optimizer = SGD(params, lr=lr, momentum=0.9)
+    elif name == "adam":
         optimizer = Adam(params, lr=lr)
     else:
-        optimizer = SGD(params, lr=lr, momentum=0.9)
+        raise ValueError(
+            f"Unsupported optimizer_name {optimizer_name!r}. "
+            f"Supported values: 'sgd', 'adam'."
+        )
 
     history = {"train_loss": [], "train_acc": [], "val_loss": [], "val_acc": []}
 

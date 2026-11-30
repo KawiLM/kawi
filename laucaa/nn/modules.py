@@ -5,7 +5,7 @@ Core neural network modules implemented from first principles.
 from __future__ import annotations
 
 import numpy as np
-from typing import List, Optional, Sequence, Union
+from typing import List, Optional
 from laucaa.core.tensor import kaiming_uniform, zeros
 
 
@@ -47,16 +47,35 @@ class Module:
 
 
 class Linear(Module):
-    """Fully-connected (dense) layer: y = x @ W + b"""
+    """
+    Fully-connected (dense) layer: y = x @ W + b
 
-    def __init__(self, in_features: int, out_features: int, bias: bool = True):
+    Parameters
+    ----------
+    in_features, out_features : int
+        Input and output dimensionality.
+    bias : bool
+        Whether to include a learnable bias.
+    rng : np.random.Generator or None
+        Optional local random generator used for weight initialization.
+        When supplied, NumPy's global RNG state is not modified.
+        When None (default), the global RNG is used (legacy behaviour).
+    """
+
+    def __init__(
+        self,
+        in_features: int,
+        out_features: int,
+        bias: bool = True,
+        rng: Optional[np.random.Generator] = None,
+    ):
         if not isinstance(in_features, int) or in_features <= 0:
             raise ValueError(f"in_features must be a positive integer, got {in_features}")
         if not isinstance(out_features, int) or out_features <= 0:
             raise ValueError(f"out_features must be a positive integer, got {out_features}")
         self.in_features = in_features
         self.out_features = out_features
-        self.weight = Parameter(kaiming_uniform((in_features, out_features)))
+        self.weight = Parameter(kaiming_uniform((in_features, out_features), rng=rng))
         self.bias = Parameter(zeros((out_features,))) if bias else None
         self.training = True
         self._cache = {}
@@ -111,7 +130,6 @@ class Sigmoid(Module):
         self.training = True
 
     def forward(self, x: np.ndarray) -> np.ndarray:
-        # Numerically stable sigmoid
         out = np.empty_like(x, dtype=np.float64 if x.dtype == np.float64 else np.float32)
         pos = x >= 0
         out[pos] = 1.0 / (1.0 + np.exp(-x[pos]))
@@ -168,7 +186,6 @@ class Softmax(Module):
 
     def backward(self, grad_output: np.ndarray) -> np.ndarray:
         s = self._cache["out"]
-        # Correct VJP for softmax
         sum_term = np.sum(grad_output * s, axis=-1, keepdims=True)
         return s * (grad_output - sum_term)
 
