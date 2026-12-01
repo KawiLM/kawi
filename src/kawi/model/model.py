@@ -1,4 +1,4 @@
-"""Implementasi model Lauca (PyTorch murni, tanpa bobot pihak lain).
+"""Implementasi model Kawi (PyTorch murni, tanpa bobot pihak lain).
 
 Nama modul sengaja disamakan dengan `LlamaForCausalLM` (q_proj, k_proj, ...)
 agar ekspor ke Hugging Face cukup dengan mengganti prefix.
@@ -12,7 +12,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from .config import LaucaConfig
+from .config import KawiConfig
 
 
 class RMSNorm(nn.Module):
@@ -47,7 +47,7 @@ def apply_rope(x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor) -> torch.T
 
 
 class Attention(nn.Module):
-    def __init__(self, cfg: LaucaConfig) -> None:
+    def __init__(self, cfg: KawiConfig) -> None:
         super().__init__()
         self.n_heads, self.n_kv, self.hd = cfg.n_heads, cfg.n_kv_heads, cfg.head_dim
         self.q_proj = nn.Linear(cfg.dim, cfg.n_heads * self.hd, bias=False)
@@ -86,7 +86,7 @@ class Attention(nn.Module):
 
 
 class MLP(nn.Module):
-    def __init__(self, cfg: LaucaConfig) -> None:
+    def __init__(self, cfg: KawiConfig) -> None:
         super().__init__()
         self.gate_proj = nn.Linear(cfg.dim, cfg.ffn_dim, bias=False)
         self.up_proj = nn.Linear(cfg.dim, cfg.ffn_dim, bias=False)
@@ -97,7 +97,7 @@ class MLP(nn.Module):
 
 
 class Block(nn.Module):
-    def __init__(self, cfg: LaucaConfig) -> None:
+    def __init__(self, cfg: KawiConfig) -> None:
         super().__init__()
         self.input_layernorm = RMSNorm(cfg.dim, cfg.norm_eps)
         self.self_attn = Attention(cfg)
@@ -109,8 +109,8 @@ class Block(nn.Module):
         return x + self.mlp(self.post_attention_layernorm(x))
 
 
-class Lauca(nn.Module):
-    def __init__(self, cfg: LaucaConfig) -> None:
+class Kawi(nn.Module):
+    def __init__(self, cfg: KawiConfig) -> None:
         super().__init__()
         self.cfg = cfg
         self.embed_tokens = nn.Embedding(cfg.vocab_size, cfg.dim)

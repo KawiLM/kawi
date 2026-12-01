@@ -1,6 +1,6 @@
-"""Transformer mini (1 blok, attention kausal + SwiGLU) di atas autograd NumPy Lauca.
+"""Transformer mini (1 blok, attention kausal + SwiGLU) di atas autograd NumPy Kawi.
 
-Strukturnya sama dengan `lauca.model.Lauca` (pre-norm RMSNorm, attention kausal, SwiGLU,
+Strukturnya sama dengan `kawi.model.Kawi` (pre-norm RMSNorm, attention kausal, SwiGLU,
 embedding di-tie), hanya tanpa RoPE/GQA/KV-cache dan berjalan di NumPy.
 """
 

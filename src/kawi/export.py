@@ -1,4 +1,4 @@
-"""Ekspor checkpoint Lauca ke format Hugging Face `LlamaForCausalLM`.
+"""Ekspor checkpoint Kawi ke format Hugging Face `LlamaForCausalLM`.
 
 Hasilnya bisa dimuat `transformers` dan dikonversi ke GGUF dengan
 `convert_hf_to_gguf.py` dari llama.cpp tanpa kode tambahan.
@@ -10,7 +10,7 @@ import json
 import shutil
 from pathlib import Path
 
-from lauca.tokenizer import CHAT_TEMPLATE, SPECIAL_TOKENS
+from kawi.tokenizer import CHAT_TEMPLATE, SPECIAL_TOKENS
 
 
 def hf_config(cfg) -> dict:
@@ -56,7 +56,7 @@ def export_hf(ckpt: str | Path, tokenizer_dir: str | Path, out_dir: str | Path, 
     import torch
     from safetensors.torch import save_file
 
-    from lauca.train import load_model
+    from kawi.train import load_model
 
     model, _ = load_model(ckpt)
     out = Path(out_dir)

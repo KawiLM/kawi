@@ -1,4 +1,4 @@
-# Lauca-100M-Instruct: SFT tugas software engineering (ID + EN) di atas checkpoint pretraining sendiri.
+# Kawi-100M-Instruct: SFT tugas software engineering (ID + EN) di atas checkpoint pretraining sendiri.
 model:
   vocab_size: auto
   dim: 768
@@ -12,8 +12,8 @@ train:
   mode: sft
   sft_path: data/processed/sft/train.jsonl
   tokenizer: artifacts/tokenizer
-  init_from: artifacts/lauca-100m/best.pt
-  out_dir: artifacts/lauca-100m-sft
+  init_from: artifacts/kawi-100m/best.pt
+  out_dir: artifacts/kawi-100m-sft
   micro_batch: 4
   grad_accum: 16
   max_steps: 1500

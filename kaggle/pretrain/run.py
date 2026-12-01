@@ -1,13 +1,13 @@
-# Kernel Kaggle (GPU 2x T4): lanjutkan pretraining Lauca dari checkpoint terakhir.
+# Kernel Kaggle (GPU 2x T4): lanjutkan pretraining Kawi dari checkpoint terakhir.
 # Alur: unduh tokenizer + shard (HF Datasets) -> unduh checkpoint (HF model privat) ->
 #       torchrun train --resume (berhenti rapi sebelum 12 jam) -> eval bpb per sumber +
 #       HumanEval/MBPP (eksekusi unit test) -> unggah checkpoint.
 # Checkpoint juga diunggah tiap jam di latar belakang supaya tidak hilang kalau sesi putus.
 # Konstanta ditimpa workflow `pretrain.yml` lewat sed.
-REF = "main"  # LAUCA_REF
-CONFIG = "configs/lauca-100m.yaml"  # LAUCA_CONFIG
-DATA_REPO = "aryasep-a/lauca-corpus"  # LAUCA_DATA_REPO
-CKPT_REPO = "aryasep-a/lauca-100m-v2-ckpt"  # LAUCA_CKPT_REPO
+REF = "main"  # KAWI_REF
+CONFIG = "configs/kawi-100m.yaml"  # KAWI_CONFIG
+DATA_REPO = "KawiLM/kawi-corpus"  # KAWI_DATA_REPO
+CKPT_REPO = "KawiLM/kawi-100m-ckpt"  # KAWI_CKPT_REPO
 UPLOAD_EVERY_MIN = 60
 
 import os
@@ -22,11 +22,11 @@ def sh(cmd: str) -> None:
     subprocess.run(cmd, shell=True, check=True)
 
 
-# --- setup: clone repo Lauca, install, ambil HF_TOKEN dari Kaggle Secrets ---
-sh(f"git clone --depth 1 --branch {REF} https://github.com/aryasep-a/Lauca.git {TMP}/Lauca")
-sh(f"{sys.executable} -m pip install -q -e '{TMP}/Lauca[hub]'")
-sys.path.insert(0, f"{TMP}/Lauca/src")
-os.chdir(f"{TMP}/Lauca")
+# --- setup: clone repo Kawi, install, ambil HF_TOKEN dari Kaggle Secrets ---
+sh(f"git clone --depth 1 --branch {REF} https://github.com/KawiLM/kawi.git {TMP}/Kawi")
+sh(f"{sys.executable} -m pip install -q -e '{TMP}/Kawi[hub]'")
+sys.path.insert(0, f"{TMP}/Kawi/src")
+os.chdir(f"{TMP}/Kawi")
 if not os.environ.get("HF_TOKEN"):
     from kaggle_secrets import UserSecretsClient
 
@@ -59,7 +59,7 @@ if (out / "summary.json").exists():
         print(f"pretraining sudah selesai di step {prev['step']}; tidak ada yang dijalankan")
         sys.exit(0)
 
-from lauca.data.shards import source_of  # noqa: E402
+from kawi.data.shards import source_of  # noqa: E402
 
 have = {source_of(f, "train") for f in (data / "shards").glob("train_*.bin")}
 missing = [k for k, w in (cfg["train"].get("mix") or {}).items() if w > 0 and k not in have]
@@ -97,17 +97,17 @@ threading.Thread(target=uploader, daemon=True).start()
 n_gpu = max(torch.cuda.device_count(), 1)
 sh("nvidia-smi || true")
 t0 = time.time()
-sh(f"torchrun --standalone --nproc_per_node={n_gpu} -m lauca.cli train --config {run_cfg} --resume")
+sh(f"torchrun --standalone --nproc_per_node={n_gpu} -m kawi.cli train --config {run_cfg} --resume")
 stop.set()
 summary = json.loads((out / "summary.json").read_text())
 print(json.dumps(summary, indent=2))
 if (out / "best.pt").exists():
-    sh(f"lauca eval --ckpt {out}/best.pt --tokenizer {data}/tokenizer --data-dir {data}/shards "
+    sh(f"kawi eval --ckpt {out}/best.pt --tokenizer {data}/tokenizer --data-dir {data}/shards "
        f"--max-tokens 2000000 --out {out}/eval.json")
     # pass@1 greedy; model base dievaluasi sebagai autocomplete (prompt = signature + docstring)
-    sh(f"lauca eval-code --ckpt {out}/best.pt --tokenizer {data}/tokenizer --tasks humaneval,mbpp "
+    sh(f"kawi eval-code --ckpt {out}/best.pt --tokenizer {data}/tokenizer --tasks humaneval,mbpp "
        f"--out {out}/eval.json || true")
-    sh(f"lauca eval-mc --ckpt {out}/best.pt --tokenizer {data}/tokenizer --tasks mmlu-eng "
+    sh(f"kawi eval-mc --ckpt {out}/best.pt --tokenizer {data}/tokenizer --tasks mmlu-eng "
        f"--out {out}/eval.json || true")
 upload(["ckpt.pt", "best.pt", "log.jsonl", "summary.json", "eval.json"],
        f"sesi selesai: step {summary['step']} ({summary['stop']}), val {summary['val_loss']}")

@@ -1,7 +1,7 @@
 import numpy as np
 import torch
 
-from lauca.scratch import Tensor, TinyLM, adam_step, cross_entropy
+from kawi.scratch import Tensor, TinyLM, adam_step, cross_entropy
 
 
 def _numgrad(f, x, eps=1e-6):

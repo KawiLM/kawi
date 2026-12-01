@@ -1,16 +1,16 @@
-# Kernel Kaggle (CPU): siapkan tokenizer + shard pretraining Lauca, lalu unggah ke HF Datasets.
-# Satu sesi = satu bagian (PART) dari katalog `src/lauca/data/sources.py`:
+# Kernel Kaggle (CPU): siapkan tokenizer + shard pretraining Kawi, lalu unggah ke HF Datasets.
+# Satu sesi = satu bagian (PART) dari katalog `src/kawi/data/sources.py`:
 #   id-p00..p02  Indonesia      en-p00..p01  Inggris edukatif     py-p00..p01  Python edukatif
 #   code-p00..p01  12 bahasa lain     git-p00  commit + issue + notebook
 #   tech-p00  situs teknik Stack Exchange     tech-p01  Stack Overflow
 # Sesi pertama (bagian apa pun) juga melatih tokenizer bila belum ada di DATA_REPO.
 # Konstanta di bawah ditimpa oleh workflow `prepare-data.yml` lewat sed.
-PART = "py-p00"  # LAUCA_PART
-DATA_REPO = "aryasep-a/lauca-corpus"  # LAUCA_DATA_REPO
+PART = "py-p00"  # KAWI_PART
+DATA_REPO = "KawiLM/kawi-corpus"  # KAWI_DATA_REPO
 VOCAB_SIZE = 32000
 TOKENIZER_DOCS = 500_000
 
-REF = "main"  # LAUCA_REF
+REF = "main"  # KAWI_REF
 
 import os
 import subprocess
@@ -24,11 +24,11 @@ def sh(cmd: str) -> None:
     subprocess.run(cmd, shell=True, check=True)
 
 
-# --- setup: clone repo Lauca, install, ambil HF_TOKEN dari Kaggle Secrets ---
-sh(f"git clone --depth 1 --branch {REF} https://github.com/aryasep-a/Lauca.git {TMP}/Lauca")
-sh(f"{sys.executable} -m pip install -q -e '{TMP}/Lauca[hub]'")
-sys.path.insert(0, f"{TMP}/Lauca/src")
-os.chdir(f"{TMP}/Lauca")
+# --- setup: clone repo Kawi, install, ambil HF_TOKEN dari Kaggle Secrets ---
+sh(f"git clone --depth 1 --branch {REF} https://github.com/KawiLM/kawi.git {TMP}/Kawi")
+sh(f"{sys.executable} -m pip install -q -e '{TMP}/Kawi[hub]'")
+sys.path.insert(0, f"{TMP}/Kawi/src")
+os.chdir(f"{TMP}/Kawi")
 if not os.environ.get("HF_TOKEN"):
     from kaggle_secrets import UserSecretsClient
 
@@ -39,12 +39,12 @@ import shutil  # noqa: E402
 
 from huggingface_hub import HfApi, hf_hub_download  # noqa: E402
 
-from lauca.data.code import Decontaminator  # noqa: E402
-from lauca.data.shards import build_shards  # noqa: E402
-from lauca.data.sources import PARTS, stream_part, tokenizer_sample  # noqa: E402
-from lauca.eval.code import load_tasks  # noqa: E402
-from lauca.eval.mc import load_mc  # noqa: E402
-from lauca.tokenizer import LaucaTokenizer, train_tokenizer  # noqa: E402
+from kawi.data.code import Decontaminator  # noqa: E402
+from kawi.data.shards import build_shards  # noqa: E402
+from kawi.data.sources import PARTS, stream_part, tokenizer_sample  # noqa: E402
+from kawi.eval.code import load_tasks  # noqa: E402
+from kawi.eval.mc import load_mc  # noqa: E402
+from kawi.tokenizer import KawiTokenizer, train_tokenizer  # noqa: E402
 
 part = PARTS[PART]
 api = HfApi()
@@ -73,7 +73,7 @@ if PART.split("-")[0] in ("py", "code", "git", "tech", "en"):
 
 out = f"{TMP}/shards"
 shutil.rmtree(out, ignore_errors=True)
-meta = build_shards(stream_part(PART), LaucaTokenizer(tok_dir), out, part=PART, kind=part.kind,
+meta = build_shards(stream_part(PART), KawiTokenizer(tok_dir), out, part=PART, kind=part.kind,
                     shard_tokens=250_000_000, batch_docs=1024, min_chars=50 if part.kind == "code" else 200,
                     require_indonesian=part.langid, fim_rate=part.fim_rate, meta_rate=part.meta_rate,
                     max_tokens=part.max_tokens, decontam=decontam)

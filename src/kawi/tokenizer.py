@@ -1,4 +1,4 @@
-"""Tokenizer BPE byte-level milik Lauca, dilatih dari korpus campuran kode + Inggris + Indonesia.
+"""Tokenizer BPE byte-level milik Kawi, dilatih dari korpus campuran kode + Inggris + Indonesia.
 
 Token spesial (urutan ID tetap, JANGAN diubah setelah pretraining dimulai):
     0 <|pad|>  1 <|bos|>  2 <|eos|>
@@ -75,7 +75,7 @@ def train_tokenizer(texts: Iterable[str], vocab_size: int, out_dir: str | Path, 
     return out / "tokenizer.json"
 
 
-class LaucaTokenizer:
+class KawiTokenizer:
     def __init__(self, path: str | Path) -> None:
         from tokenizers import Tokenizer
 
@@ -123,7 +123,7 @@ class LaucaTokenizer:
 
 def iter_texts(paths: Iterable[str | Path], field: str = "text") -> Iterator[str]:
     """Baca teks dari .txt (satu dokumen per baris kosong ganda) atau .jsonl (field `text`)."""
-    from lauca.io import read_jsonl
+    from kawi.io import read_jsonl
 
     for p in map(Path, paths):
         if p.suffix == ".jsonl":

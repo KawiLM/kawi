@@ -18,7 +18,7 @@ jobs:
     env:
       KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
       KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
-      DATA_REPO: ${{ vars.LAUCA_DATA_REPO || 'aryasep-a/lauca-corpus' }}
+      DATA_REPO: ${{ vars.KAWI_DATA_REPO || 'KawiLM/kawi-corpus' }}
     steps:
       - uses: actions/checkout@v4
       - name: Cek secrets
@@ -31,9 +31,9 @@ jobs:
         run: |
           d=kaggle/prepare
           sed -i "s#KAGGLE_USERNAME#${KAGGLE_USERNAME}#" $d/kernel-metadata.json
-          sed -i "s#^PART = .*LAUCA_PART\$#PART = \"${{ inputs.part }}\"#" $d/run.py
-          sed -i "s#^DATA_REPO = .*LAUCA_DATA_REPO\$#DATA_REPO = \"${DATA_REPO}\"#" $d/run.py
-          sed -i "s#^REF = .*LAUCA_REF\$#REF = \"${GITHUB_REF_NAME}\"#" $d/run.py
+          sed -i "s#^PART = .*KAWI_PART\$#PART = \"${{ inputs.part }}\"#" $d/run.py
+          sed -i "s#^DATA_REPO = .*KAWI_DATA_REPO\$#DATA_REPO = \"${DATA_REPO}\"#" $d/run.py
+          sed -i "s#^REF = .*KAWI_REF\$#REF = \"${GITHUB_REF_NAME}\"#" $d/run.py
           grep -nE "^(PART|DATA_REPO|REF) =" $d/run.py
           kaggle kernels push -p $d
-          echo "Kernel lauca-prepare (${{ inputs.part }}) dikirim ke Kaggle." >> "$GITHUB_STEP_SUMMARY"
+          echo "Kernel kawi-prepare (${{ inputs.part }}) dikirim ke Kaggle." >> "$GITHUB_STEP_SUMMARY"

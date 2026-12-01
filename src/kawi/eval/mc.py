@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-# Subjek MMLU (Hendrycks dkk., 2021, arXiv:2009.03300) yang paling dekat dengan bidang Lauca.
+# Subjek MMLU (Hendrycks dkk., 2021, arXiv:2009.03300) yang paling dekat dengan bidang Kawi.
 ENG_SUBJECTS = (
     "college_computer_science",
     "high_school_computer_science",
@@ -66,7 +66,7 @@ def make_scorer(model, tokenizer, device: str = "cpu"):
     import torch
     import torch.nn.functional as F
 
-    from lauca.tokenizer import BOS
+    from kawi.tokenizer import BOS
 
     max_len = model.cfg.max_seq_len
 

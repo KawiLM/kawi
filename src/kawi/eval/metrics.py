@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import re
 
-from lauca.data.langid import is_indonesian
+from kawi.data.langid import is_indonesian
 
 _BULLET = re.compile(r"^\s*[-*\u2022]\s+\S", re.MULTILINE)
 _NUMBERED = re.compile(r"^\s*\d+[.)]\s+\S", re.MULTILINE)

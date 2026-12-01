@@ -1,5 +1,5 @@
-# Lauca-20M: model ablasi. Satu sesi Kaggle (~4-6 jam) untuk menguji SATU perubahan
-# (rasio campuran data, laju FIM, ukuran vocab, dll.) sebelum dipakai di Lauca-100M.
+# Kawi-20M: model ablasi. Satu sesi Kaggle (~4-6 jam) untuk menguji SATU perubahan
+# (rasio campuran data, laju FIM, ukuran vocab, dll.) sebelum dipakai di Kawi-100M.
 model:
   vocab_size: auto
   dim: 384
@@ -13,7 +13,7 @@ train:
   mode: pretrain
   data_dir: data/processed/pretrain
   tokenizer: artifacts/tokenizer
-  out_dir: artifacts/lauca-20m
+  out_dir: artifacts/kawi-20m
   micro_batch: 16
   grad_accum: 8           # 16 x 1024 x 8 x 2 GPU = 262.144 token/step
   max_steps: 3000         # ~0,8 miliar token

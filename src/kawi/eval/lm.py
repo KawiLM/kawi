@@ -39,8 +39,8 @@ def bits_per_byte(
 def make_generator(
     model, tokenizer, device: str = "cpu", max_new_tokens: int = 256, temperature: float = 0.0, seed: int = 0
 ):
-    """Kembalikan fungsi prompt -> jawaban memakai template chat Lauca."""
-    from lauca.tokenizer import END, EOS
+    """Kembalikan fungsi prompt -> jawaban memakai template chat Kawi."""
+    from kawi.tokenizer import END, EOS
 
     g = torch.Generator(device=device).manual_seed(seed)
 

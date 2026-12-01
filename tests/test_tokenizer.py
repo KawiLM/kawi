@@ -1,8 +1,8 @@
-from lauca.tokenizer import ASSISTANT, BOS, END, EOS, SPECIAL_TOKENS, LaucaTokenizer
+from kawi.tokenizer import ASSISTANT, BOS, END, EOS, SPECIAL_TOKENS, KawiTokenizer
 
 
 def test_special_ids_and_roundtrip(tokenizer_dir):
-    tok = LaucaTokenizer(tokenizer_dir)
+    tok = KawiTokenizer(tokenizer_dir)
     for i, s in enumerate(SPECIAL_TOKENS):
         assert tok.tok.token_to_id(s) == i
     text = "Saya membaca buku sejarah, 123 kali! Émoji? ok"
@@ -12,8 +12,8 @@ def test_special_ids_and_roundtrip(tokenizer_dir):
 
 
 def test_chat_labels_only_assistant(tokenizer_dir):
-    tok = LaucaTokenizer(tokenizer_dir)
-    msgs = [{"role": "system", "content": "Kamu Lauca."},
+    tok = KawiTokenizer(tokenizer_dir)
+    msgs = [{"role": "system", "content": "Kamu Kawi."},
             {"role": "user", "content": "Apa itu padi?"},
             {"role": "assistant", "content": "Padi adalah tanaman."}]
     ids, labels = tok.encode_chat(msgs)

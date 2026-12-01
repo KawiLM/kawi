@@ -1,15 +1,15 @@
-# Data card Lauca
+# Data card Kawi
 
 | Folder | Isi | Di-commit? |
 |---|---|---|
 | `eval/` | Golden set SE (`golden.jsonl`), soal kode smoke (`smoke_code.jsonl`), rubrik | Ya. Jangan pernah dipakai untuk training |
 | `raw/` | Data instruksi mentah untuk SFT | Tidak |
-| `processed/pretrain/` | Shard `train_<bagian>_NNNN.bin` / `val_...` (uint16) + `meta_<bagian>.json` | Tidak, di HF Datasets `aryasep-a/lauca-corpus` (privat) |
-| `processed/sft/` | `train.jsonl`, `validation.jsonl`, `stats.json` hasil `lauca prep-sft` | Tidak |
+| `processed/pretrain/` | Shard `train_<bagian>_NNNN.bin` / `val_...` (uint16) + `meta_<bagian>.json` | Tidak, di HF Datasets `KawiLM/kawi-corpus` (privat) |
+| `processed/sft/` | `train.jsonl`, `validation.jsonl`, `stats.json` hasil `kawi prep-sft` | Tidak |
 
 ## Korpus pretraining
 
-Katalog lengkap ada di `src/lauca/data/sources.py` (`PARTS`). Satu bagian = satu sesi Kaggle CPU.
+Katalog lengkap ada di `src/kawi/data/sources.py` (`PARTS`). Satu bagian = satu sesi Kaggle CPU.
 Prefiks nama bagian adalah nama sumber untuk `train.mix`.
 
 | Bagian | Sumber | Isi | Batas token | Lisensi |
@@ -23,7 +23,7 @@ Prefiks nama bagian adalah nama sumber untuk `train.mix`.
 | `id-p00` | Wikipedia `20231101.id` + FineWeb-2 `ind_Latn` split test | Indonesia (+ filter langid) | semua | CC BY-SA 4.0 / ODC-By 1.0 |
 | `id-p01`, `id-p02` | FineWeb-2 `ind_Latn` train file 0 / 1 | Indonesia | 1 miliar | ODC-By 1.0 |
 
-Campuran default (`configs/lauca-100m.yaml`): `py` 0,18, `code` 0,20, `git` 0,07, `tech` 0,15, `en` 0,25, `id` 0,15.
+Campuran default (`configs/kawi-100m.yaml`): `py` 0,18, `code` 0,20, `git` 0,07, `tech` 0,15, `en` 0,25, `id` 0,15.
 
 Stack Exchange berlisensi CC BY-SA: setiap dokumen membawa URL sumber di metadata Common Pile, dan
 turunan data mentahnya (bukan bobot model) wajib memakai lisensi yang sama.
@@ -36,7 +36,7 @@ turunan data mentahnya (bukan bobot model) wajib memakai lisensi yang sama.
 - **Teks**: normalisasi spasi, redaksi PII (email, telepon, NIK), minimal 200 karakter;
   langid heuristik hanya untuk `id-p00`.
 - **Mixed** (`tech-*`): PII dibuang, indentasi kode di dalam jawaban dipertahankan, minimal 200 karakter.
-- **Kode** (`lauca.data.code.code_quality`): indentasi tidak diubah; buang file > 200 KB,
+- **Kode** (`kawi.data.code.code_quality`): indentasi tidak diubah; buang file > 200 KB,
   baris > 1000 karakter, rata-rata baris > 100 karakter (minified), huruf < 25%, dan file hasil
   generator ("auto-generated", "DO NOT EDIT"). Prefiks metadata starcoderdata (`<reponame>`,
   `<gh_stars>`, `<filename>`) dilepas.
@@ -61,9 +61,9 @@ dan dilatih di dalam `<|think|>...<|/think|>` sebelum jawaban:
 
 Kebijakan: **tanpa distilasi**. Jawaban asisten harus ditulis manusia, berasal dari dataset
 buatan manusia berlisensi jelas (CommitPackFT, MBPP train, APPS, CodeContests), atau dihasilkan
-Lauca sendiri lalu lolos unit test. Jawaban buatan model AI lain tidak boleh masuk.
+Kawi sendiri lalu lolos unit test. Jawaban buatan model AI lain tidak boleh masuk.
 
-`lauca prep-sft` secara default tidak lagi mewajibkan bahasa Indonesia (data SFT dwibahasa);
+`kawi prep-sft` secara default tidak lagi mewajibkan bahasa Indonesia (data SFT dwibahasa);
 pakai `--require-indonesian` untuk menyaring contoh Indonesia saja.
 
 ## Golden set

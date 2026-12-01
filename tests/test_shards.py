@@ -2,7 +2,7 @@ import json
 
 import numpy as np
 
-from lauca.data.shards import TokenLoader, iter_clean_docs
+from kawi.data.shards import TokenLoader, iter_clean_docs
 
 
 def test_clean_docs_filters():

@@ -27,7 +27,7 @@ def corpus():
 
 @pytest.fixture(scope="session")
 def tokenizer_dir(tmp_path_factory, corpus):
-    from lauca.tokenizer import train_tokenizer
+    from kawi.tokenizer import train_tokenizer
 
     out = tmp_path_factory.mktemp("tok")
     train_tokenizer(corpus, vocab_size=400, out_dir=out)
@@ -36,11 +36,11 @@ def tokenizer_dir(tmp_path_factory, corpus):
 
 @pytest.fixture(scope="session")
 def shard_dir(tmp_path_factory, corpus, tokenizer_dir):
-    from lauca.data.shards import build_shards
-    from lauca.tokenizer import LaucaTokenizer
+    from kawi.data.shards import build_shards
+    from kawi.tokenizer import KawiTokenizer
 
     out = tmp_path_factory.mktemp("shards")
-    build_shards(corpus, LaucaTokenizer(tokenizer_dir), out, val_every=10, min_chars=50, dedup=False)
+    build_shards(corpus, KawiTokenizer(tokenizer_dir), out, val_every=10, min_chars=50, dedup=False)
     return out
 
 

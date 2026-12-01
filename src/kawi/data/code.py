@@ -48,7 +48,7 @@ def metadata_header(repo: str | None = None, path: str | None = None) -> list[tu
     pernah dihasilkan dari teks biasa, jadi teks kode yang kebetulan memuat "<|file_sep|>"
     tidak bisa memalsukannya.
     """
-    from lauca.tokenizer import FILE_SEP, REPO_NAME
+    from kawi.tokenizer import FILE_SEP, REPO_NAME
 
     segs: list[tuple[str, int | None]] = []
     if repo:
@@ -66,7 +66,7 @@ def fim_split(text: str, rng, spm_rate: float = 0.5) -> list[tuple[str, int | No
     Model belajar menulis bagian tengah dengan melihat konteks sebelum DAN sesudahnya,
     persis kebutuhan autocomplete di editor.
     """
-    from lauca.tokenizer import FIM_MIDDLE, FIM_PREFIX, FIM_SUFFIX
+    from kawi.tokenizer import FIM_MIDDLE, FIM_PREFIX, FIM_SUFFIX
 
     a, b = sorted(int(x) for x in rng.integers(0, len(text) + 1, size=2))
     prefix, middle, suffix = text[:a], text[a:b], text[b:]

@@ -1,12 +1,12 @@
-# Jalur menuju Lauca Agent
+# Jalur menuju Kawi Agent
 
-Lauca Agent adalah **model Lauca yang sama** dengan kemampuan tambahan: merencanakan langkah,
+Kawi Agent adalah **model Kawi yang sama** dengan kemampuan tambahan: merencanakan langkah,
 memanggil alat (terminal, file system, test runner, dev tools), membaca hasilnya, dan
 memperbaiki langkah berikutnya. Kemampuan ini dilatih ke dalam bobot, bukan ditulis sebagai
 aturan atau script. Program pembungkus (harness) hanya menjalankan alat yang diminta model dan
 mengembalikan hasilnya.
 
-Agent baru dikerjakan di **F8**, setelah Lauca 300M lolos gerbang kode, pengetahuan, dan bahasa.
+Agent baru dikerjakan di **F8**, setelah Kawi 300M lolos gerbang kode, pengetahuan, dan bahasa.
 Sebelum itu yang disiapkan hanya format dan token.
 
 ## Format (rencana)
@@ -44,7 +44,7 @@ Loss SFT hanya dihitung pada giliran asisten (pikiran, panggilan alat, jawaban),
 
 1. **Trajektori buatan manusia**: rekaman sesi terminal dan perbaikan bug yang ditulis sendiri
    (puluhan sampai ratusan contoh, Indonesia + Inggris) untuk mengajarkan format.
-2. **Rejection sampling di sandbox**: Lauca mencoba tugas berkali-kali; hanya trajektori yang
+2. **Rejection sampling di sandbox**: Kawi mencoba tugas berkali-kali; hanya trajektori yang
    membuat test lolos yang disimpan untuk SFT putaran berikutnya (perluasan bagian 10.7 PLAN).
 3. **Reinforcement learning dengan hadiah terverifikasi** (nanti, bila komputasi cukup): hadiah =
    test lolos, penalti untuk langkah berlebihan atau perintah berbahaya.
@@ -56,12 +56,12 @@ karena itu termasuk distilasi. Yang dipakai dari SWE-Gym hanya lingkungan dan te
 
 | Benchmark | Mengukur |
 |---|---|
-| Lauca-AgentBench (buatan sendiri) | tugas bertingkat 1-3 di atas, dengan test tersembunyi |
+| Kawi-AgentBench (buatan sendiri) | tugas bertingkat 1-3 di atas, dengan test tersembunyi |
 | SWE-bench Lite ([arXiv:2310.06770](https://arxiv.org/abs/2310.06770)) | memperbaiki issue nyata di repo Python |
 | Terminal-Bench ([arXiv:2601.11868](https://arxiv.org/abs/2601.11868)) | tugas terminal realistis (sysadmin, build, data, keamanan) |
 
-Gerbang agent: tingkat keberhasilan naik di Lauca-AgentBench **dan** metrik model inti (HumanEval,
-MBPP, MMLU teknik, golden set) tidak turun dibanding Lauca Instruct.
+Gerbang agent: tingkat keberhasilan naik di Kawi-AgentBench **dan** metrik model inti (HumanEval,
+MBPP, MMLU teknik, golden set) tidak turun dibanding Kawi Instruct.
 
 ## Keamanan
 

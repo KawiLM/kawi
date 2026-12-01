@@ -5,15 +5,15 @@ import json
 import pytest
 import torch
 
-from lauca.cli import main
-from lauca.train import TrainConfig, load_model, train
+from kawi.cli import main
+from kawi.train import TrainConfig, load_model, train
 
 
 def _cfgs(shard_dir, tokenizer_dir, out, **kw):
-    from lauca.model import LaucaConfig
+    from kawi.model import KawiConfig
 
     meta = json.loads((shard_dir / "meta.json").read_text())
-    m = LaucaConfig(vocab_size=meta["vocab_size"], dim=48, n_layers=2, n_heads=4, n_kv_heads=2, ffn_dim=128,
+    m = KawiConfig(vocab_size=meta["vocab_size"], dim=48, n_layers=2, n_heads=4, n_kv_heads=2, ffn_dim=128,
                     max_seq_len=64)
     t = TrainConfig(data_dir=str(shard_dir), tokenizer=str(tokenizer_dir), out_dir=str(out), micro_batch=8,
                     grad_accum=2, max_steps=40, lr=3e-3, min_lr=3e-4, warmup_steps=5, eval_every=20,
@@ -62,9 +62,9 @@ def test_pretrain_resume_eval_export(tmp_path, shard_dir, tokenizer_dir):
     msgs = [{"role": "user", "content": "Apa kabar?"},
             {"role": "assistant", "content": "Baik.", "reasoning": "Sapa balik."},
             {"role": "user", "content": "def f(x):\n    return x"}]
-    from lauca.tokenizer import LaucaTokenizer
+    from kawi.tokenizer import KawiTokenizer
 
-    ids_ours, _ = LaucaTokenizer(tokenizer_dir).encode_chat(msgs, add_generation_prompt=True)
+    ids_ours, _ = KawiTokenizer(tokenizer_dir).encode_chat(msgs, add_generation_prompt=True)
     ids_hf = tok.apply_chat_template(msgs, add_generation_prompt=True, tokenize=True)
     if isinstance(ids_hf, dict) or hasattr(ids_hf, "input_ids"):
         ids_hf = ids_hf["input_ids"]

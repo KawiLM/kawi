@@ -2,7 +2,7 @@
   "meta": {
     "ckpt": "artifacts/tiny/run/best.pt",
     "step": 60,
-    "time": 1796162328.0868502,
+    "time": 1796164314.3201296,
     "params": 131392
   },
   "tokens": 768,

@@ -1,15 +1,15 @@
-# Identitas Brand Lauca
+# Identitas Brand Kawi
 
-![Lembar brand Lauca](assets/lauca-brand-sheet.png)
+![Lembar brand Kawi](assets/kawi-brand-sheet.png)
 
-Visi, misi, dan prinsip teknis ada di [PLAN.md](../PLAN.md). Dokumen ini mengatur cara Lauca
+Visi, misi, dan prinsip teknis ada di [PLAN.md](../PLAN.md). Dokumen ini mengatur cara Kawi
 tampil: nama, suara, logo, warna, tipografi, ikon, dan fotografi.
 
 ## 1. Inti identitas
 
 | | |
 |---|---|
-| Nama | **Lauca** (ditulis huruf kecil di logo: `lauca`) |
+| Nama | **Kawi** (ditulis huruf kecil di logo: `kawi`) |
 | Kategori | General-Purpose Engineering Intelligence Model |
 | Slogan EN | Engineering intelligence, built from first principles. |
 | Slogan ID | Kecerdasan engineering, dibangun dari dasar. |
@@ -20,16 +20,16 @@ Keluarga model:
 
 | Nama | Isi |
 |---|---|
-| Lauca Base | model hasil pretraining (melengkapi kode dan teks, FIM) |
-| Lauca Instruct | Base + instruction tuning dwibahasa untuk 10 kemampuan engineering |
-| Lauca Agent | Instruct + penggunaan alat (terminal, file, test), lihat [agent.md](../agent.md) |
+| Kawi Base | model hasil pretraining (melengkapi kode dan teks, FIM) |
+| Kawi Instruct | Base + instruction tuning dwibahasa untuk 10 kemampuan engineering |
+| Kawi Agent | Instruct + penggunaan alat (terminal, file, test), lihat [agent.md](../agent.md) |
 
-Format nama rilis: `Lauca-<ukuran>-<varian>-v<versi>`, misalnya `Lauca-100M-Instruct-v0.3`.
-Repo Hugging Face memakai huruf kecil: `aryasep-a/lauca-100m-instruct`.
+Format nama rilis: `Kawi-<ukuran>-<varian>-v<versi>`, misalnya `Kawi-100M-Instruct-v0.3`.
+Repo Hugging Face memakai huruf kecil: `KawiLM/kawi-100m-instruct`.
 
 ## 2. Suara dan nada
 
-Lauca berbicara seperti engineer yang sedang pair programming: langsung ke masalah, memberi
+Kawi berbicara seperti engineer yang sedang pair programming: langsung ke masalah, memberi
 alasan, dan menyebut risikonya.
 
 | Lakukan | Hindari |
@@ -41,7 +41,7 @@ alasan, dan menyebut risikonya.
 | Bahasa Indonesia baku santai untuk dokumentasi | Bahasa gaul berlebihan, emoji, tanda seru |
 
 Komunikasi publik (README, model card, rilis) selalu menyertakan: data yang dipakai, cara
-evaluasi, dan keterbatasan. Lauca tidak pernah dipasarkan sebagai "AGI" atau "pengganti engineer".
+evaluasi, dan keterbatasan. Kawi tidak pernah dipasarkan sebagai "AGI" atau "pengganti engineer".
 
 ## 3. Logo
 
@@ -50,23 +50,23 @@ evaluasi, dan keterbatasan. Lauca tidak pernah dipasarkan sebagai "AGI" atau "pe
 Mark berbentuk huruf **L** yang digambar sebagai **jalur sirkuit PCB**: berawal dari sebuah
 **via** (lingkaran), turun, berbelok 90 derajat, lalu berhenti di depan **kursor terminal**
 (balok tegak). Satu bentuk menyatukan hardware (jalur, via) dan software (kursor), sesuai
-cakupan Lauca dari arsitektur komputer sampai kode. Kursor juga menandakan model yang sedang
+cakupan Kawi dari arsitektur komputer sampai kode. Kursor juga menandakan model yang sedang
 "menulis" dan tumbuh.
 
-Wordmark `lauca` memakai Space Grotesk Bold dengan tracking -2%, sudah diubah menjadi path
+Wordmark `kawi` memakai Space Grotesk Bold dengan tracking -2%, sudah diubah menjadi path
 sehingga tidak butuh font terpasang.
 
 ### Berkas
 
 | Berkas | Pemakaian |
 |---|---|
-| `assets/lauca-mark.svg` | ikon utama (tile gelap): avatar GitHub/HF, favicon, ikon aplikasi |
-| `assets/lauca-mark-light.svg` | mark tanpa tile di atas latar terang |
-| `assets/lauca-mark-mono.svg` | satu warna untuk cetak, stempel, watermark |
-| `assets/lauca-logo-dark.svg` / `.png` | logo lengkap di latar gelap (slide, banner) |
-| `assets/lauca-logo-light.svg` | logo lengkap di latar terang (dokumen) |
-| `assets/lauca-logo-transparent.svg` | logo lengkap tanpa latar |
-| `assets/lauca-mark-512.png` | PNG 512 px untuk unggahan avatar |
+| `assets/kawi-mark.svg` | ikon utama (tile gelap): avatar GitHub/HF, favicon, ikon aplikasi |
+| `assets/kawi-mark-light.svg` | mark tanpa tile di atas latar terang |
+| `assets/kawi-mark-mono.svg` | satu warna untuk cetak, stempel, watermark |
+| `assets/kawi-logo-dark.svg` / `.png` | logo lengkap di latar gelap (slide, banner) |
+| `assets/kawi-logo-light.svg` | logo lengkap di latar terang (dokumen) |
+| `assets/kawi-logo-transparent.svg` | logo lengkap tanpa latar |
+| `assets/kawi-mark-512.png` | PNG 512 px untuk unggahan avatar |
 
 Bangun ulang: `pip install fonttools cairosvg pillow`, unduh Space Grotesk, Inter, dan
 JetBrains Mono dari [Google Fonts](https://github.com/google/fonts/tree/main/ofl), lalu
@@ -157,13 +157,13 @@ Yang dihindari:
 
 Sumber foto gratis: [Unsplash](https://unsplash.com/license) dan [Pexels](https://www.pexels.com/license/)
 (cantumkan kredit fotografer walau tidak wajib), atau foto sendiri. Foto hasil AI generatif tidak
-dipakai untuk materi resmi, sejalan dengan prinsip Lauca yang tidak bergantung pada model pihak ketiga.
+dipakai untuk materi resmi, sejalan dengan prinsip Kawi yang tidak bergantung pada model pihak ketiga.
 
 ## 8. Contoh penerapan
 
 | Media | Susunan |
 |---|---|
-| Avatar GitHub / Hugging Face | `lauca-mark-512.png` |
+| Avatar GitHub / Hugging Face | `kawi-mark-512.png` |
 | Banner model card | latar Ink, logo kiri, nama model + slogan, angka benchmark utama dalam JetBrains Mono |
 | Slide | judul Space Grotesk 32+, isi Inter 18, satu aksen Amber per slide |
 | Grafik hasil eval | latar Paper, seri Ion Blue, garis acak/baseline Steel putus-putus |

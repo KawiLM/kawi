@@ -78,7 +78,7 @@ def run_program(code: str, timeout: float = 5.0) -> dict:
 def load_tasks(name: str, limit: int | None = None) -> list[dict]:
     """Format internal: {task_id, prompt, check, stops}. Program = prompt + jawaban + check."""
     if name.endswith(".jsonl"):
-        from lauca.io import read_jsonl
+        from kawi.io import read_jsonl
 
         tasks = [{"stops": tuple(r.get("stops", HUMANEVAL_STOPS)), **r} for r in read_jsonl(name)]
     elif name == "humaneval":
@@ -105,7 +105,7 @@ def make_completer(model, tokenizer, max_new_tokens: int = 384, device: str = "c
     """Fungsi (prompt, temperature) -> lanjutan teks. Dipakai apa adanya untuk model base."""
     import torch
 
-    from lauca.tokenizer import BOS, END, EOS
+    from kawi.tokenizer import BOS, END, EOS
 
     g = torch.Generator(device=device).manual_seed(seed)
 

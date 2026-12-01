@@ -1,7 +1,7 @@
-# Lauca-100M base: pretraining dari nol untuk kode + pengetahuan engineering + bahasa (Inggris & Indonesia).
+# Kawi-100M base: pretraining dari nol untuk kode + pengetahuan engineering + bahasa (Inggris & Indonesia).
 # Target hardware: Kaggle 2x T4 (fp16, torchrun --nproc_per_node=2), sesi <= 12 jam.
 model:
-  vocab_size: auto        # 32000 dari tokenizer Lauca (24 token spesial di ID 0-23)
+  vocab_size: auto        # 32000 dari tokenizer Kawi (24 token spesial di ID 0-23)
   dim: 768
   n_layers: 12
   n_heads: 12
@@ -14,7 +14,7 @@ train:
   mode: pretrain
   data_dir: data/processed/pretrain
   tokenizer: artifacts/tokenizer
-  out_dir: artifacts/lauca-100m
+  out_dir: artifacts/kawi-100m
   micro_batch: 4          # per GPU
   grad_accum: 32          # 4 x 2048 x 32 x 2 GPU = 524.288 token/step
   max_steps: 10000        # ~5,2 miliar token (~52 token/parameter)

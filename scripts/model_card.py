@@ -1,4 +1,4 @@
-"""Buat README (model card) Hugging Face untuk rilis Lauca dari config + hasil eval."""
+"""Buat README (model card) Hugging Face untuk rilis Kawi dari config + hasil eval."""
 
 from __future__ import annotations
 
@@ -13,12 +13,12 @@ license: {license}
 language: [code, en, id]
 library_name: transformers
 pipeline_tag: text-generation
-tags: [code, software-engineering, computer-engineering, indonesian, lauca, from-scratch, fill-in-the-middle, llama-architecture, gguf]
+tags: [code, software-engineering, computer-engineering, indonesian, kawi, from-scratch, fill-in-the-middle, llama-architecture, gguf]
 datasets: [bigcode/starcoderdata, jon-tow/starcoderdata-python-edu, HuggingFaceTB/smollm-corpus,
            common-pile/stackexchange_filtered, HuggingFaceFW/fineweb-2, wikimedia/wikipedia]
 ---
 
-# Lauca {stage_title} v{version}
+# Kawi {stage_title} v{version}
 
 Model AI untuk **software engineering, programming, dan computer engineering**, {params_m}M parameter,
 **dilatih dari nol**:
@@ -52,7 +52,7 @@ model = AutoModelForCausalLM.from_pretrained("{repo}")
 {usage}
 ```
 
-GGUF (llama.cpp): `llama-cli -m lauca-100m-{stage}-q8_0.gguf {gguf_flags}`
+GGUF (llama.cpp): `llama-cli -m kawi-100m-{stage}-q8_0.gguf {gguf_flags}`
 
 ## Data
 
@@ -73,7 +73,7 @@ HumanEval, MBPP, dan MMLU bidang teknik (13-gram). Shard tersimpan di `{data_rep
 Model kecil yang dilatih dengan komputasi gratis: sering salah fakta, bisa mengulang, dan
 {limits}. Jangan dipakai untuk keputusan penting.
 
-Kode: https://github.com/aryasep-a/Lauca
+Kode: https://github.com/KawiLM/kawi
 """
 
 
@@ -83,7 +83,7 @@ def main() -> None:
     p.add_argument("--config", required=True)
     p.add_argument("--stage", choices=["base", "instruct"], required=True)
     p.add_argument("--version", required=True)
-    p.add_argument("--data-repo", default="aryasep-a/lauca-corpus")
+    p.add_argument("--data-repo", default="KawiLM/kawi-corpus")
     p.add_argument("--license", default="apache-2.0")
     p.add_argument("--out", required=True)
     a = p.parse_args()
@@ -105,7 +105,7 @@ def main() -> None:
         if k != "per_category" and v is not None:
             rows.append(f"| golden {k} | {v} |")
     base = a.stage == "base"
-    repo = "aryasep-a/lauca-100m" if base else "aryasep-a/lauca-100m-instruct"
+    repo = "KawiLM/kawi-100m" if base else "KawiLM/kawi-100m-instruct"
     usage = (
         'ids = tok("def fibonacci(n):\\n    \\"\\"\\"Bilangan Fibonacci ke-n.\\"\\"\\"\\n", return_tensors="pt")\n'
         "print(tok.decode(model.generate(**ids, max_new_tokens=64)[0]))"

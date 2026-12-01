@@ -1,6 +1,15 @@
 # Changelog
 
-## [Unreleased] - 0.3.1.dev0
+## [Unreleased] - 0.3.2.dev0
+
+### Diubah
+- **Rebranding lengkap: Lauca → Kawi.** Paket `lauca` → `kawi` (`src/kawi/`), CLI `lauca` →
+  `kawi`, class `LaucaConfig`/`KawiConfig` dsb., config `lauca-*.yaml` → `kawi-*.yaml`,
+  handle HF `KawiLM/kawi-corpus` / `kawi-100m-ckpt`, repo GitHub `KawiLM/kawi`,
+  env var `LAUCA_*` → `KAWI_*`. Riwayat commit dan tag lama dipertahankan;
+  repositori asal tetap ada di `aryasep-a/Lauca`.
+
+## [0.3.1] - 2026-12-02
 
 ### Diperbaiki
 - `lauca eval-code`: batas memori/CPU proses anak kini diset oleh launcher `exec` di

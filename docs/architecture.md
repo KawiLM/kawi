@@ -2,7 +2,7 @@
 
 ## Kenapa gaya Llama
 
-Lauca ditulis dari nol di PyTorch (`src/lauca/model/model.py`, ~200 baris), tetapi nama
+Kawi ditulis dari nol di PyTorch (`src/kawi/model/model.py`, ~200 baris), tetapi nama
 modul dan konvensinya mengikuti `LlamaForCausalLM`:
 
 - **RMSNorm** pre-norm, **SwiGLU** MLP, **RoPE** (konvensi `rotate_half`), tanpa bias.
@@ -10,7 +10,7 @@ modul dan konvensinya mengikuti `LlamaForCausalLM`:
 - **Embedding di-tie** dengan `lm_head`: hemat 24,6 juta parameter pada vocab 32k.
 - Inisialisasi normal 0,02; proyeksi residual (`o_proj`, `down_proj`) diskalakan `1/sqrt(2L)`.
 
-Akibatnya bobot Lauca bisa langsung dipakai ekosistem yang sudah ada (transformers,
+Akibatnya bobot Kawi bisa langsung dipakai ekosistem yang sudah ada (transformers,
 llama.cpp, Ollama, vLLM) tanpa kode khusus. `tests/test_pipeline.py` memastikan logit hasil
 ekspor sama dengan model asli (toleransi 1e-4) dan template chat-nya identik.
 
@@ -46,7 +46,7 @@ tingkat karakter:
 - PSM: `<|fim_prefix|>awal<|fim_suffix|>akhir<|fim_middle|>tengah<|eos|>`
 - SPM: `<|fim_prefix|><|fim_suffix|>akhir<|fim_middle|>awal tengah<|eos|>`
 
-Saat inferensi: `lauca generate --prompt "awal" --suffix "akhir"`.
+Saat inferensi: `kawi generate --prompt "awal" --suffix "akhir"`.
 
 ## Campuran data
 
@@ -54,7 +54,7 @@ Saat inferensi: `lauca generate --prompt "awal" --suffix "akhir"`.
 (`py` 0,18, `code` 0,20, `git` 0,07, `tech` 0,15, `en` 0,25, `id` 0,15). Nama sumber diambil dari prefiks
 nama bagian (`py-p00` -> `py`). Rincian sumber di [data/README.md](../data/README.md).
 
-## Anggaran komputasi Lauca-100M
+## Anggaran komputasi Kawi-100M
 
 | Item | Nilai |
 |---|---|
@@ -73,12 +73,12 @@ lambat, turunkan `max_steps` (mis. 6.000 = 3,1 miliar token, masih di atas rasio
 Kalau ternyata kuota Kaggle menghitung T4x2 sebagai dua kali jam GPU, ubah jadwal
 `pretrain.yml` ke sekali seminggu.
 
-## Lauca-20M (ablasi)
+## Kawi-20M (ablasi)
 
-`configs/lauca-20m.yaml`: dim 384, 6 layer, 6 head (2 KV), konteks 1024, 21,73 juta parameter,
+`configs/kawi-20m.yaml`: dim 384, 6 layer, 6 head (2 KV), konteks 1024, 21,73 juta parameter,
 3.000 step x 262.144 token (~0,8 miliar). Dipakai untuk menguji satu perubahan resep per sesi.
 
 ## Evaluasi
 
 Lihat [evaluation.md](evaluation.md): bpb per sumber, HumanEval/MBPP pass@k berbasis eksekusi,
-golden set SE, dan gerbang rilis (`lauca gate`) yang juga menolak rilis bila pass@1 turun.
+golden set SE, dan gerbang rilis (`kawi gate`) yang juga menolak rilis bila pass@1 turun.

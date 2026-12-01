@@ -1,14 +1,14 @@
-"""CLI Lauca.
+"""CLI Kawi.
 
-    lauca tokenizer   latih tokenizer BPE dari korpus
-    lauca prepare     bersihkan + tokenisasi korpus ke shard biner
-    lauca prep-sft    bersihkan data instruksi (dedup + cek kontaminasi golden set)
-    lauca train       pretraining / SFT dari config YAML
-    lauca eval        bits-per-byte (total & per sumber data) + golden set
-    lauca eval-code   HumanEval / MBPP / tugas lokal: eksekusi unit test, pass@k
-    lauca gate        bandingkan hasil eval kandidat vs rilis sebelumnya
-    lauca export      ekspor checkpoint ke format Hugging Face (Llama)
-    lauca generate    coba model dari terminal
+    kawi tokenizer   latih tokenizer BPE dari korpus
+    kawi prepare     bersihkan + tokenisasi korpus ke shard biner
+    kawi prep-sft    bersihkan data instruksi (dedup + cek kontaminasi golden set)
+    kawi train       pretraining / SFT dari config YAML
+    kawi eval        bits-per-byte (total & per sumber data) + golden set
+    kawi eval-code   HumanEval / MBPP / tugas lokal: eksekusi unit test, pass@k
+    kawi gate        bandingkan hasil eval kandidat vs rilis sebelumnya
+    kawi export      ekspor checkpoint ke format Hugging Face (Llama)
+    kawi generate    coba model dari terminal
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from pathlib import Path
 
 import yaml
 
-from lauca.io import read_jsonl, write_json, write_jsonl
+from kawi.io import read_jsonl, write_json, write_jsonl
 
 
 def _load_yaml(path: str | None) -> dict:
@@ -49,7 +49,7 @@ def iter_source(spec: str, field: str = "text") -> Iterator[str]:
             if r.get(field):
                 yield r[field]
     else:
-        from lauca.tokenizer import iter_texts
+        from kawi.tokenizer import iter_texts
 
         yield from iter_texts([spec], field=field)
 
@@ -61,8 +61,8 @@ def _texts(a) -> Iterator[str]:
 
 
 def cmd_tokenizer(a) -> int:
-    from lauca.data.clean import normalize_text
-    from lauca.tokenizer import train_tokenizer
+    from kawi.data.clean import normalize_text
+    from kawi.tokenizer import train_tokenizer
 
     # code=True: indentasi dipertahankan supaya BPE belajar token spasi/tab untuk kode
     path = train_tokenizer((normalize_text(t, code=True) for t in _texts(a)), a.vocab_size, a.out, a.min_frequency)
@@ -71,12 +71,12 @@ def cmd_tokenizer(a) -> int:
 
 
 def cmd_prepare(a) -> int:
-    from lauca.data.shards import build_shards
-    from lauca.tokenizer import LaucaTokenizer
+    from kawi.data.shards import build_shards
+    from kawi.tokenizer import KawiTokenizer
 
     meta = build_shards(
         _texts(a),
-        LaucaTokenizer(a.tokenizer),
+        KawiTokenizer(a.tokenizer),
         a.out,
         val_every=a.val_every,
         shard_tokens=a.shard_tokens,
@@ -92,7 +92,7 @@ def cmd_prepare(a) -> int:
 
 
 def cmd_prep_sft(a) -> int:
-    from lauca.data import clean_records, dedup_records, find_contamination
+    from kawi.data import clean_records, dedup_records, find_contamination
 
     stats: dict = {}
     rows = []
@@ -117,7 +117,7 @@ def cmd_prep_sft(a) -> int:
 
 
 def cmd_train(a) -> int:
-    from lauca.train import load_config, train
+    from kawi.train import load_config, train
 
     mcfg, tcfg = load_config(a.config)
     if a.max_minutes is not None:
@@ -133,17 +133,17 @@ def cmd_train(a) -> int:
 
 
 def cmd_eval(a) -> int:
-    from lauca.eval.lm import bits_per_byte, make_generator, run_golden
-    from lauca.eval.metrics import aggregate
-    from lauca.tokenizer import LaucaTokenizer
-    from lauca.train import load_model
+    from kawi.eval.lm import bits_per_byte, make_generator, run_golden
+    from kawi.eval.metrics import aggregate
+    from kawi.tokenizer import KawiTokenizer
+    from kawi.train import load_model
 
     model, ck = load_model(a.ckpt)
-    tok = LaucaTokenizer(a.tokenizer)
+    tok = KawiTokenizer(a.tokenizer)
     result: dict = {"meta": {"ckpt": a.ckpt, "step": ck["step"], "time": time.time(),
                              "params": model.num_params()}}
     if a.data_dir:
-        from lauca.data.shards import TokenLoader
+        from kawi.data.shards import TokenLoader
 
         loader = TokenLoader(a.data_dir, "val", model.cfg.max_seq_len)
         result.update(bits_per_byte(model, tok, loader, a.batch_size, a.max_tokens))
@@ -163,14 +163,14 @@ def cmd_eval(a) -> int:
 def cmd_eval_code(a) -> int:
     import torch
 
-    from lauca.eval.code import evaluate_code, load_tasks, make_completer, merge_into
-    from lauca.tokenizer import LaucaTokenizer
-    from lauca.train import load_model
+    from kawi.eval.code import evaluate_code, load_tasks, make_completer, merge_into
+    from kawi.tokenizer import KawiTokenizer
+    from kawi.train import load_model
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model, ck = load_model(a.ckpt, device=device)
     model.eval()
-    complete = make_completer(model, LaucaTokenizer(a.tokenizer), max_new_tokens=a.max_new_tokens, device=device)
+    complete = make_completer(model, KawiTokenizer(a.tokenizer), max_new_tokens=a.max_new_tokens, device=device)
     ks = tuple(int(k) for k in a.k.split(","))
     out = {}
     for name in a.tasks.split(","):
@@ -188,14 +188,14 @@ def cmd_eval_code(a) -> int:
 def cmd_eval_mc(a) -> int:
     import torch
 
-    from lauca.eval.mc import evaluate_mc, load_mc, make_scorer, merge_into
-    from lauca.tokenizer import LaucaTokenizer
-    from lauca.train import load_model
+    from kawi.eval.mc import evaluate_mc, load_mc, make_scorer, merge_into
+    from kawi.tokenizer import KawiTokenizer
+    from kawi.train import load_model
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model, ck = load_model(a.ckpt, device=device)
     model.eval()
-    score = make_scorer(model, LaucaTokenizer(a.tokenizer), device=device)
+    score = make_scorer(model, KawiTokenizer(a.tokenizer), device=device)
     for name in a.tasks.split(","):
         res = evaluate_mc(load_mc(name, a.limit), score)
         res["step"] = ck["step"]
@@ -207,7 +207,7 @@ def cmd_eval_mc(a) -> int:
 
 
 def cmd_gate(a) -> int:
-    from lauca.eval.gate import gate
+    from kawi.eval.gate import gate
 
     def _read(p):
         return json.loads(Path(p).read_text(encoding="utf-8"))
@@ -221,7 +221,7 @@ def cmd_gate(a) -> int:
 
 
 def cmd_export(a) -> int:
-    from lauca.export import export_hf
+    from kawi.export import export_hf
 
     print(f"diekspor ke {export_hf(a.ckpt, a.tokenizer, a.out, a.dtype)}")
     return 0
@@ -230,18 +230,18 @@ def cmd_export(a) -> int:
 def cmd_generate(a) -> int:
     import torch
 
-    from lauca.eval.lm import make_generator
-    from lauca.tokenizer import LaucaTokenizer
-    from lauca.train import load_model
+    from kawi.eval.lm import make_generator
+    from kawi.tokenizer import KawiTokenizer
+    from kawi.train import load_model
 
     model, _ = load_model(a.ckpt)
-    tok = LaucaTokenizer(a.tokenizer)
+    tok = KawiTokenizer(a.tokenizer)
     if a.chat:
         gen = make_generator(model, tok, max_new_tokens=a.max_new_tokens, temperature=a.temperature)
         print(gen(a.prompt))
         return 0
     if a.suffix is not None:
-        from lauca.tokenizer import BOS, FIM_MIDDLE, FIM_PREFIX, FIM_SUFFIX
+        from kawi.tokenizer import BOS, FIM_MIDDLE, FIM_PREFIX, FIM_SUFFIX
 
         # isi bagian tengah: model melihat kode sebelum (--prompt) dan sesudah (--suffix) kursor
         ids = [BOS, FIM_PREFIX, *tok.encode(a.prompt), FIM_SUFFIX, *tok.encode(a.suffix), FIM_MIDDLE]
@@ -257,7 +257,7 @@ def cmd_generate(a) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="lauca", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(prog="kawi", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
 
     def _src(s):

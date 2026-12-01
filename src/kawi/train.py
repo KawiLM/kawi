@@ -1,4 +1,4 @@
-"""Loop pretraining & SFT Lauca.
+"""Loop pretraining & SFT Kawi.
 
 Dirancang untuk sesi Kaggle 2x T4 (fp16, DDP via torchrun) yang dibatasi 12 jam:
 - `max_minutes` menghentikan training dengan rapi lalu menyimpan checkpoint;
@@ -20,7 +20,7 @@ import numpy as np
 import torch
 import torch.distributed as dist
 
-from lauca.model import Lauca, LaucaConfig
+from kawi.model import Kawi, KawiConfig
 
 
 @dataclass
@@ -52,7 +52,7 @@ class TrainConfig:
     extra: dict = field(default_factory=dict)
 
 
-def load_config(path: str | Path) -> tuple[LaucaConfig, TrainConfig]:
+def load_config(path: str | Path) -> tuple[KawiConfig, TrainConfig]:
     import yaml
 
     raw = yaml.safe_load(Path(path).read_text())
@@ -65,7 +65,7 @@ def load_config(path: str | Path) -> tuple[LaucaConfig, TrainConfig]:
         src = meta if meta.exists() else tok_meta
         if src.exists():
             model["vocab_size"] = json.loads(src.read_text())["vocab_size"]
-    return LaucaConfig.from_dict(model), TrainConfig(**train)
+    return KawiConfig.from_dict(model), TrainConfig(**train)
 
 
 def lr_at(step: int, tc: TrainConfig) -> float:
@@ -89,8 +89,8 @@ class SFTLoader:
     """Batch SFT: contoh di-pad ke panjang terpanjang dalam batch, label -100 di luar jawaban."""
 
     def __init__(self, path: str, tokenizer, seq_len: int, seed: int = 0) -> None:
-        from lauca.data.clean import to_messages
-        from lauca.io import read_jsonl
+        from kawi.data.clean import to_messages
+        from kawi.io import read_jsonl
 
         self.items = []
         for r in read_jsonl(path):
@@ -115,7 +115,7 @@ class SFTLoader:
         return x, y
 
 
-def save_checkpoint(path: Path, model, optimizer, scaler, step: int, mcfg: LaucaConfig, tcfg: TrainConfig, extra=None,
+def save_checkpoint(path: Path, model, optimizer, scaler, step: int, mcfg: KawiConfig, tcfg: TrainConfig, extra=None,
                     half_weights: bool = False):
     """Simpan checkpoint secara atomik (tmp + os.replace).
 
@@ -143,9 +143,9 @@ def save_checkpoint(path: Path, model, optimizer, scaler, step: int, mcfg: Lauca
     os.replace(tmp, path)
 
 
-def load_model(path: str | Path, device: str = "cpu") -> tuple[Lauca, dict]:
+def load_model(path: str | Path, device: str = "cpu") -> tuple[Kawi, dict]:
     ck = torch.load(path, map_location=device, weights_only=False)
-    model = Lauca(LaucaConfig.from_dict(ck["model_config"]))
+    model = Kawi(KawiConfig.from_dict(ck["model_config"]))
     model.load_state_dict(ck["model"])
     return model.to(device), ck
 
@@ -163,7 +163,7 @@ def evaluate(model, loader, batch_size: int, max_tokens: int, device: str, ctx) 
     return total / max(n, 1)
 
 
-def train(mcfg: LaucaConfig, tc: TrainConfig, resume: bool = False) -> dict:
+def train(mcfg: KawiConfig, tc: TrainConfig, resume: bool = False) -> dict:
     ddp = int(os.environ.get("WORLD_SIZE", "1")) > 1
     if ddp:
         dist.init_process_group("nccl" if torch.cuda.is_available() else "gloo")
@@ -184,7 +184,7 @@ def train(mcfg: LaucaConfig, tc: TrainConfig, resume: bool = False) -> dict:
 
     out = Path(tc.out_dir)
     ckpt_path = out / "ckpt.pt"
-    model = Lauca(mcfg).to(device)
+    model = Kawi(mcfg).to(device)
     step = 0
     optimizer = model.configure_optimizer(tc.lr, tc.weight_decay, device_type=dev_type)
     best_val = float("inf")
@@ -213,7 +213,7 @@ def train(mcfg: LaucaConfig, tc: TrainConfig, resume: bool = False) -> dict:
         model = DDP(model, device_ids=[int(os.environ.get("LOCAL_RANK", 0))] if dev_type == "cuda" else None)
 
     if tc.mode == "pretrain":
-        from lauca.data.shards import TokenLoader
+        from kawi.data.shards import TokenLoader
 
         mix = tc.mix or None
         train_loader = TokenLoader(tc.data_dir, "train", mcfg.max_seq_len, seed=tc.seed + rank + step, mix=mix)
@@ -221,9 +221,9 @@ def train(mcfg: LaucaConfig, tc: TrainConfig, resume: bool = False) -> dict:
         if master:
             print("campuran data:", {k: round(v, 3) for k, v in train_loader.weights.items()})
     elif tc.mode == "sft":
-        from lauca.tokenizer import LaucaTokenizer
+        from kawi.tokenizer import KawiTokenizer
 
-        tok = LaucaTokenizer(tc.tokenizer)
+        tok = KawiTokenizer(tc.tokenizer)
         train_loader = SFTLoader(tc.sft_path, tok, mcfg.max_seq_len, seed=tc.seed + rank + step)
         val_loader = None
     else:

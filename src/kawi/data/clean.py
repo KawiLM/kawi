@@ -6,7 +6,7 @@ import re
 import unicodedata
 from collections.abc import Iterable, Iterator
 
-from lauca.tokenizer import strip_special
+from kawi.tokenizer import strip_special
 
 from .langid import is_indonesian
 

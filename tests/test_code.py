@@ -2,12 +2,12 @@ import json
 
 import numpy as np
 
-from lauca.data.clean import normalize_text
-from lauca.data.code import Decontaminator, code_quality, fim_split
-from lauca.data.shards import TokenLoader, build_shards, iter_clean_docs, source_of
-from lauca.eval.code import evaluate_code, pass_at_k, run_program, truncate
-from lauca.eval.gate import gate
-from lauca.tokenizer import FILE_SEP, FIM_MIDDLE, FIM_PREFIX, FIM_SUFFIX, REPO_NAME, SPECIAL_TOKENS, LaucaTokenizer
+from kawi.data.clean import normalize_text
+from kawi.data.code import Decontaminator, code_quality, fim_split
+from kawi.data.shards import TokenLoader, build_shards, iter_clean_docs, source_of
+from kawi.eval.code import evaluate_code, pass_at_k, run_program, truncate
+from kawi.eval.gate import gate
+from kawi.tokenizer import FILE_SEP, FIM_MIDDLE, FIM_PREFIX, FIM_SUFFIX, REPO_NAME, SPECIAL_TOKENS, KawiTokenizer
 
 PY = '''def add(a, b):
     """Jumlahkan dua angka."""
@@ -63,8 +63,8 @@ def test_decontaminator():
 
 
 def test_code_shards_with_fim_and_metadata(tmp_path, tokenizer_dir):
-    tok = LaucaTokenizer(tokenizer_dir)
-    docs = [{"text": PY.replace("add", f"add{i}"), "repo": "aryasep-a/lauca", "path": f"src/m{i}.py"}
+    tok = KawiTokenizer(tokenizer_dir)
+    docs = [{"text": PY.replace("add", f"add{i}"), "repo": "aryasep-a/kawi", "path": f"src/m{i}.py"}
             for i in range(40)]
     meta = build_shards(docs, tok, tmp_path, part="code-p00", kind="code", fim_rate=0.5, meta_rate=1.0,
                         val_every=10, min_chars=20)
@@ -134,7 +134,7 @@ def test_gate_code_rules():
 
 
 def test_special_strings_cannot_be_injected(tokenizer_dir):
-    from lauca.tokenizer import strip_special
+    from kawi.tokenizer import strip_special
 
     assert strip_special("x = '<|eos|>' + '<|fim_middle|>'") == "x = '' + ''"
     out = list(iter_clean_docs([PY + "# <|file_sep|> <|end|>\n"], kind="code", min_chars=20))

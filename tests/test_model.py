@@ -1,18 +1,18 @@
 import pytest
 import torch
 
-from lauca.model import Lauca, LaucaConfig
+from kawi.model import Kawi, KawiConfig
 
 
 def tiny(**kw):
     base = dict(vocab_size=97, dim=32, n_layers=2, n_heads=4, n_kv_heads=2, ffn_dim=64, max_seq_len=64)
-    return LaucaConfig(**{**base, **kw})
+    return KawiConfig(**{**base, **kw})
 
 
 def test_param_count_matches_formula():
     for tie in (True, False):
         cfg = tiny(tie_embeddings=tie)
-        assert Lauca(cfg).num_params() == cfg.num_params()
+        assert Kawi(cfg).num_params() == cfg.num_params()
 
 
 def test_config_validation():
@@ -21,12 +21,12 @@ def test_config_validation():
     with pytest.raises(ValueError):
         tiny(n_kv_heads=3)
     with pytest.raises(ValueError):
-        LaucaConfig.from_dict({"dim": 32, "aneh": 1})
+        KawiConfig.from_dict({"dim": 32, "aneh": 1})
 
 
 def test_forward_and_causality():
     torch.manual_seed(0)
-    m = Lauca(tiny()).eval()
+    m = Kawi(tiny()).eval()
     x = torch.randint(0, 97, (2, 16))
     logits, loss = m(x, x)
     assert logits.shape == (2, 16, 97) and loss.item() > 0
@@ -38,7 +38,7 @@ def test_forward_and_causality():
 
 
 def test_ignore_index():
-    m = Lauca(tiny())
+    m = Kawi(tiny())
     x = torch.randint(0, 97, (1, 8))
     y = torch.full_like(x, -100)
     y[0, -1] = 5
@@ -48,7 +48,7 @@ def test_ignore_index():
 
 def test_kv_cache_matches_full_forward():
     torch.manual_seed(0)
-    m = Lauca(tiny()).eval()
+    m = Kawi(tiny()).eval()
     x = torch.randint(0, 97, (1, 12))
     full, _ = m(x, x)
     kv = [[None, None] for _ in m.layers]
@@ -60,7 +60,7 @@ def test_kv_cache_matches_full_forward():
 
 
 def test_generate_greedy_deterministic():
-    m = Lauca(tiny()).eval()
+    m = Kawi(tiny()).eval()
     x = torch.tensor([[1, 5, 6]])
     a = m.generate(x, max_new_tokens=10, temperature=0)
     b = m.generate(x, max_new_tokens=10, temperature=0)
@@ -72,7 +72,7 @@ def test_generate_greedy_deterministic():
 
 def test_overfit_single_batch():
     torch.manual_seed(0)
-    m = Lauca(tiny())
+    m = Kawi(tiny())
     opt = m.configure_optimizer(3e-3, 0.0)
     x = torch.randint(0, 97, (4, 32))
     first = None

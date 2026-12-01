@@ -1,4 +1,4 @@
-# Rilis Lauca ke Hugging Face (manual): gerbang eval -> ekspor HF -> GGUF -> unggah.
+# Rilis Kawi ke Hugging Face (manual): gerbang eval -> ekspor HF -> GGUF -> unggah.
 # Model 100M cukup kecil untuk diproses di runner CPU GitHub.
 name: release
 
@@ -26,10 +26,10 @@ jobs:
     runs-on: ubuntu-latest
     env:
       HF_TOKEN: ${{ secrets.HF_TOKEN }}
-      DATA_REPO: ${{ vars.LAUCA_DATA_REPO || 'aryasep-a/lauca-corpus' }}
-      CKPT_REPO: ${{ inputs.stage == 'base' && (vars.LAUCA_CKPT_REPO || 'aryasep-a/lauca-100m-v2-ckpt') || (vars.LAUCA_SFT_CKPT_REPO || 'aryasep-a/lauca-100m-instruct-v2-ckpt') }}
-      RELEASE_REPO: ${{ inputs.stage == 'base' && 'aryasep-a/lauca-100m' || 'aryasep-a/lauca-100m-instruct' }}
-      CONFIG: ${{ inputs.stage == 'base' && 'configs/lauca-100m.yaml' || 'configs/lauca-100m-sft.yaml' }}
+      DATA_REPO: ${{ vars.KAWI_DATA_REPO || 'KawiLM/kawi-corpus' }}
+      CKPT_REPO: ${{ inputs.stage == 'base' && (vars.KAWI_CKPT_REPO || 'KawiLM/kawi-100m-ckpt') || (vars.KAWI_SFT_CKPT_REPO || 'KawiLM/kawi-100m-instruct-v2-ckpt') }}
+      RELEASE_REPO: ${{ inputs.stage == 'base' && 'KawiLM/kawi-100m' || 'KawiLM/kawi-100m-instruct' }}
+      CONFIG: ${{ inputs.stage == 'base' && 'configs/kawi-100m.yaml' || 'configs/kawi-100m-sft.yaml' }}
       VERSION: ${{ inputs.version }}
       STAGE: ${{ inputs.stage }}
     steps:
@@ -64,17 +64,17 @@ jobs:
       - name: Gerbang eval
         run: |
           set +e
-          lauca gate --candidate artifacts/ckpt/eval.json --current artifacts/current/eval.json --rules "$CONFIG" | tee gate.txt
+          kawi gate --candidate artifacts/ckpt/eval.json --current artifacts/current/eval.json --rules "$CONFIG" | tee gate.txt
           code=${PIPESTATUS[0]}
           { echo "## Gerbang eval"; echo '```'; cat gate.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           if [ $code -ne 0 ] && [ "${{ inputs.force }}" != "true" ]; then exit 1; fi
       - name: Ekspor HF + GGUF
         run: |
-          lauca export --ckpt artifacts/ckpt/best.pt --tokenizer artifacts/data/tokenizer --out artifacts/hf --dtype float16
+          kawi export --ckpt artifacts/ckpt/best.pt --tokenizer artifacts/data/tokenizer --out artifacts/hf --dtype float16
           cp artifacts/ckpt/eval.json artifacts/hf/eval.json
           for q in f16 q8_0; do
             python scripts/convert_gguf.py --llama-cpp /tmp/llama.cpp artifacts/hf --outtype $q \
-              --outfile "artifacts/hf/lauca-100m-${STAGE}-${q}.gguf"
+              --outfile "artifacts/hf/kawi-100m-${STAGE}-${q}.gguf"
           done
           python scripts/model_card.py --eval artifacts/hf/eval.json --config "$CONFIG" --stage "$STAGE" \
             --version "$VERSION" --data-repo "$DATA_REPO" --out artifacts/hf/README.md
@@ -88,7 +88,7 @@ jobs:
           api = HfApi()
           api.create_repo(e["RELEASE_REPO"], private=False, exist_ok=True)
           api.upload_folder(folder_path="artifacts/hf", repo_id=e["RELEASE_REPO"],
-                            commit_message=f"Lauca {e['STAGE']} v{e['VERSION']}")
+                            commit_message=f"Kawi {e['STAGE']} v{e['VERSION']}")
           api.create_tag(e["RELEASE_REPO"], tag=f"v{e['VERSION']}", exist_ok=True)
           print(f"https://huggingface.co/{e['RELEASE_REPO']}")
           PY

@@ -1,9 +1,9 @@
-"""Mesin autograd mini berbasis NumPy: fondasi Lauca ditulis dari nol.
+"""Mesin autograd mini berbasis NumPy: fondasi Kawi ditulis dari nol.
 
 Tujuannya edukasi dan verifikasi, bukan kecepatan. Setiap operasi menyimpan fungsi
 `_backward` yang menerapkan aturan rantai (chain rule); `Tensor.backward()` mengurutkan graf
 secara topologis lalu menjalankan backward dari output ke input. Ini adalah algoritme
-backpropagation yang sama dengan yang dijalankan PyTorch di GPU saat melatih Lauca-100M.
+backpropagation yang sama dengan yang dijalankan PyTorch di GPU saat melatih Kawi-100M.
 
 Test `tests/test_scratch.py` membuktikan gradien di sini identik dengan PyTorch untuk satu
 blok transformer kecil (attention kausal + MLP), jadi model produksi tidak berupa "kotak hitam".

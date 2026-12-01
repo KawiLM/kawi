@@ -35,11 +35,11 @@ def iter_clean_docs(
 
     Input: string atau dict {"text", "repo"?, "path"?}. Output: dict dengan kunci yang sama.
     `kind="text"`: buang PII + filter bahasa (opsional). `kind="code"`: indentasi dipertahankan,
-    filter kualitas kode (lihat `lauca.data.code.code_quality`), tanpa filter bahasa.
+    filter kualitas kode (lihat `kawi.data.code.code_quality`), tanpa filter bahasa.
     `kind="mixed"`: prosa + potongan kode (mis. tanya-jawab Stack Exchange): indentasi
     dipertahankan dan PII dibuang, tanpa filter kualitas kode atau bahasa.
     """
-    from lauca.tokenizer import strip_special
+    from kawi.tokenizer import strip_special
 
     from .code import code_quality
 

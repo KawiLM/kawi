@@ -1,6 +1,6 @@
-# Rencana Induk Lauca
+# Rencana Induk Kawi
 
-Dokumen ini adalah sumber kebenaran untuk arah Lauca: identitas, visi, misi, prinsip, cakupan
+Dokumen ini adalah sumber kebenaran untuk arah Kawi: identitas, visi, misi, prinsip, cakupan
 kemampuan, strategi teknis, dan cara mengukur kemajuan. Tahapan per fase ada di
 [roadmap.md](roadmap.md), jalur menuju agent di [agent.md](agent.md), identitas visual di
 [brand/BRAND.md](brand/BRAND.md).
@@ -9,24 +9,24 @@ kemampuan, strategi teknis, dan cara mengukur kemajuan. Tahapan per fase ada di
 
 | | |
 |---|---|
-| Nama | **Lauca** |
+| Nama | **Kawi** |
 | Kategori | General-Purpose Engineering Intelligence Model |
 | Jenis | Artificial Intelligence Model: model bahasa decoder-only (transformer) yang dilatih dari nol |
 | Spesialisasi | Software Engineering, Programming, dan Computer Engineering |
 | Bahasa manusia | Indonesia dan Inggris |
 | Bahasa pemrograman | Python (fokus utama), JavaScript, TypeScript, Java, C, C++, C#, Go, Rust, PHP, Kotlin, Shell, SQL; kemudian Verilog/VHDL, HCL, YAML |
-| Keluarga model | **Lauca Base** (pretraining), **Lauca Instruct** (instruksi), **Lauca Agent** (model + kemampuan alat) |
+| Keluarga model | **Kawi Base** (pretraining), **Kawi Instruct** (instruksi), **Kawi Agent** (model + kemampuan alat) |
 | Pengembang | aryasep-a |
 | Lisensi | Kode: MIT. Bobot model: Apache-2.0 |
 | Status | v0.3.0.dev0, pipeline siap, pretraining belum dimulai |
 | Slogan | "Engineering intelligence, built from first principles." / "Kecerdasan engineering, dibangun dari dasar." |
 
-**Lauca adalah model, bukan produk.** Lauca bukan aplikasi chat, bukan kumpulan script atau
+**Kawi adalah model, bukan produk.** Kawi bukan aplikasi chat, bukan kumpulan script atau
 automasi, bukan wrapper API AI pihak ketiga, dan bukan fine-tune dari model orang lain. Semua
-kemampuan Lauca harus berasal dari bobot yang dilatih di repo ini. Agent, plugin editor, atau
-aplikasi yang memakai Lauca adalah lapisan di atasnya.
+kemampuan Kawi harus berasal dari bobot yang dilatih di repo ini. Agent, plugin editor, atau
+aplikasi yang memakai Kawi adalah lapisan di atasnya.
 
-Karakter Lauca sebagai engineer:
+Karakter Kawi sebagai engineer:
 
 - **Teliti**: membaca konteks dulu (kode, log, konfigurasi) sebelum menyimpulkan.
 - **Berpikir sistem**: melihat hubungan antara kode, database, jaringan, server, cloud, dan hardware.
@@ -38,7 +38,7 @@ Karakter Lauca sebagai engineer:
 
 ## 2. Visi
 
-Membangun Lauca sebagai **General-Purpose Engineering Intelligence Model**: AI model independen
+Membangun Kawi sebagai **General-Purpose Engineering Intelligence Model**: AI model independen
 yang dibangun dari nol, terbuka, dan memiliki spesialisasi mendalam di berbagai disiplin software,
 computing, dan technology engineering, yang mampu memahami, merancang, membangun, menguji,
 mengaudit, mengoptimalkan, dan merawat sistem teknologi secara menyeluruh, dengan dukungan kelas
@@ -50,12 +50,12 @@ satu untuk engineer berbahasa Indonesia.
    rekayasa dataset, pretraining, instruction tuning, dan evaluasi.
 2. **Satu model, banyak disiplin**: semua kemampuan engineering tumbuh di dalam satu model inti,
    bukan dipecah menjadi script atau aturan terpisah.
-3. **Memahami lintas lapisan**: melatih Lauca pada data yang menghubungkan software, hardware,
+3. **Memahami lintas lapisan**: melatih Kawi pada data yang menghubungkan software, hardware,
    database, jaringan, server, cloud, dan infrastruktur.
 4. **Mengukur, bukan menebak**: setiap perubahan dibuktikan dengan evaluasi yang bisa diulang
    (bits-per-byte per sumber, pass@k berbasis eksekusi, pengetahuan per bidang, golden set).
 5. **Belajar dari kebenaran yang bisa diverifikasi**: eksekusi kode, query, perintah, dan simulasi
-   dipakai sebagai sinyal belajar, supaya Lauca memperbaiki dirinya tanpa meminjam kecerdasan model lain.
+   dipakai sebagai sinyal belajar, supaya Kawi memperbaiki dirinya tanpa meminjam kecerdasan model lain.
 6. **Bertahap dari fondasi**: kemampuan baru, termasuk agent, hanya ditambahkan setelah fondasi di
    bawahnya lolos gerbang evaluasi.
 7. **Terbuka dan bisa direproduksi**: config, data card, log training, dan bobot dirilis publik.
@@ -64,15 +64,15 @@ satu untuk engineer berbahasa Indonesia.
 ## 4. Prinsip yang tidak bisa ditawar
 
 1. **Tanpa fondasi pinjaman.** Tidak memakai bobot pretrained, tidak memanggil API AI pihak
-   ketiga, tidak melakukan distilasi (melatih Lauca dari jawaban model lain). Data sintetis
+   ketiga, tidak melakukan distilasi (melatih Kawi dari jawaban model lain). Data sintetis
    buatan GPT/Claude/Qwen/dll. termasuk distilasi, jadi tidak dipakai.
 2. **Yang boleh dipakai sebagai data:** teks dan kode buatan manusia dengan lisensi jelas; data
    yang diturunkan dari *eksekusi program* (input/output hasil menjalankan kode); dan data yang
-   dihasilkan **Lauca sendiri** lalu diverifikasi oleh unit test, interpreter, database, shell,
+   dihasilkan **Kawi sendiri** lalu diverifikasi oleh unit test, interpreter, database, shell,
    atau simulator.
 3. **Library matematika boleh, model tidak.** PyTorch dan `tokenizers` dipakai sebagai alat hitung
    (perkalian matriks di GPU, BPE cepat), setara kalkulator. Untuk membuktikan bahwa tidak ada
-   "kotak hitam", `src/lauca/scratch/` berisi autograd NumPy yang ditulis dari nol dan diuji
+   "kotak hitam", `src/kawi/scratch/` berisi autograd NumPy yang ditulis dari nol dan diuji
    menghasilkan gradien identik dengan PyTorch (lihat [foundations.md](foundations.md)).
 4. **Satu perubahan, satu eksperimen.** Ide baru diuji dulu di model ablasi 20M, baru dipakai di
    model yang lebih besar.
@@ -87,7 +87,7 @@ satu untuk engineer berbahasa Indonesia.
 Semua kemampuan di bawah adalah perilaku **satu model yang sama**. Yang berbeda hanya data yang
 membentuknya dan cara mengukurnya.
 
-| Kemampuan | Arti bagi Lauca | Dibentuk oleh | Diukur dengan | Fase |
+| Kemampuan | Arti bagi Kawi | Dibentuk oleh | Diukur dengan | Fase |
 |---|---|---|---|---|
 | Coding | Memahami dan menghasilkan kode di banyak bahasa | Pretraining kode 45%, FIM | HumanEval, MBPP, MultiPL-E, bpb `py`/`code` | F3 |
 | Debugging | Membaca error, menemukan akar masalah, memperbaiki | Commit (pesan + perubahan), issue, tanya-jawab teknik, SFT bug-fix | golden `debugging`, soal perbaikan bug berbasis test | F4-F5 |
@@ -122,7 +122,7 @@ dasar, dan pola kode yang benar; penalaran desain yang dalam baru realistis di 3
 
 Sumber tanya-jawab teknik adalah 36 situs Stack Exchange plus Stack Overflow dari
 [Common Pile v0.1](https://arxiv.org/abs/2506.05209) (berlisensi CC BY-SA), dipilih per situs di
-`src/lauca/data/sources.py` (`TECH_SITES`).
+`src/kawi/data/sources.py` (`TECH_SITES`).
 
 ## 7. Pemahaman lintas bidang
 
@@ -137,19 +137,19 @@ Lintas bidang tidak muncul dari menumpuk 12 dataset terpisah. Strateginya:
    batas bidang: query lambat (kode + index + disk), timeout pembayaran (aplikasi + jaringan +
    database), array berurutan vs acak (kode + cache CPU).
 4. **Diukur per bidang dan lintas bidang.** Golden set punya field `domain`; evaluasi pengetahuan
-   dilaporkan per subjek. Nanti ditambah Lauca-EngBench-ID (lihat bagian 11).
+   dilaporkan per subjek. Nanti ditambah Kawi-EngBench-ID (lihat bagian 11).
 
 ## 8. Dari model ke agent
 
-Target jangka panjang Lauca adalah **AI agent model**: model yang bisa menjalankan perintah
+Target jangka panjang Kawi adalah **AI agent model**: model yang bisa menjalankan perintah
 terminal, mengelola file, menjalankan test, dan berinteraksi dengan development tools untuk
 menyelesaikan tugas multi-langkah. Prinsipnya:
 
 - **Agent = model inti + kemampuan memakai alat yang dilatih ke dalam bobot.** Perencanaan,
   pemilihan alat, membaca hasil, dan memperbaiki langkah tetap keputusan model, bukan aturan.
 - **Token sudah disiapkan sejak sekarang**: `<|tool_call|>`, `<|tool_result|>`, `<|think|>`.
-- **Dimulai setelah fondasi kuat** (F8, setelah Lauca 300M lolos gerbang kode dan pengetahuan).
-- **Trajektori agent dibuat oleh Lauca sendiri** di sandbox, lalu hanya yang lolos test dipakai
+- **Dimulai setelah fondasi kuat** (F8, setelah Kawi 300M lolos gerbang kode dan pengetahuan).
+- **Trajektori agent dibuat oleh Kawi sendiri** di sandbox, lalu hanya yang lolos test dipakai
   untuk latihan, mengikuti pola lingkungan terverifikasi seperti
   [SWE-Gym](https://arxiv.org/abs/2412.21139). Trajektori dari model lain tidak dipakai.
 
@@ -166,40 +166,40 @@ Hugging Face untuk menyimpan data, checkpoint, dan rilis.
 | Codex-300M | 300M | (tidak dipublikasikan) | 13,17% |
 | Codex-12B | 12B | (tidak dipublikasikan) | 28,81% |
 | SmolLM2-135M | 135M | 2 triliun | (model umum, bukan khusus kode) |
-| **Lauca-100M (rencana)** | 100M | ~5,2 miliar | target realistis 2-5% |
+| **Kawi-100M (rencana)** | 100M | ~5,2 miliar | target realistis 2-5% |
 
 Angka CodeParrot dan Codex dari [README CodeParrot](https://github.com/huggingface/transformers-research-projects/blob/main/codeparrot/README.md),
 SmolLM2 dari [paper SmolLM2](https://arxiv.org/abs/2502.02737).
 
-Artinya: Lauca-100M akan bisa melengkapi pola kode umum, menulis fungsi pendek, dan menjelaskan
+Artinya: Kawi-100M akan bisa melengkapi pola kode umum, menulis fungsi pendek, dan menjelaskan
 kode sederhana, serta mengenali konsep dasar di 12 bidang. Debugging lintas file dan tugas kompleks butuh model jauh lebih besar dan
-komputasi lebih banyak. Karena itu Lauca dibangun sebagai **tangga model**:
+komputasi lebih banyak. Karena itu Kawi dibangun sebagai **tangga model**:
 
 | Tahap | Model | Tujuan | Komputasi |
 |---|---|---|---|
-| Ablasi | Lauca-20M | Menguji resep data/tokenizer dengan murah | 1 sesi Kaggle per eksperimen |
-| Fondasi | Lauca-100M | Model rilis pertama: base + instruct | ~4-8 minggu Kaggle |
-| Skala 1 | Lauca-300M | Konteks 4-8k, antarfile | Kaggle berbulan-bulan atau hibah TPU |
-| Skala 2 | Lauca-1B | Tugas engineering kompleks, 12 bidang lebih dalam | Hibah komputasi riset |
-| Agent | Lauca Agent (300M/1B) | Terminal, file, test, dev tools | Sandbox CPU + GPU hibah |
+| Ablasi | Kawi-20M | Menguji resep data/tokenizer dengan murah | 1 sesi Kaggle per eksperimen |
+| Fondasi | Kawi-100M | Model rilis pertama: base + instruct | ~4-8 minggu Kaggle |
+| Skala 1 | Kawi-300M | Konteks 4-8k, antarfile | Kaggle berbulan-bulan atau hibah TPU |
+| Skala 2 | Kawi-1B | Tugas engineering kompleks, 12 bidang lebih dalam | Hibah komputasi riset |
+| Agent | Kawi Agent (300M/1B) | Terminal, file, test, dev tools | Sandbox CPU + GPU hibah |
 
 Jalur hibah yang realistis: [TPU Research Cloud](https://sites.research.google/trc/about/) dari
 Google memberi akses Cloud TPU gratis untuk peneliti yang mau membagikan hasil risetnya secara
-terbuka. Rilis Lauca-100M yang terdokumentasi rapi adalah portofolio untuk mendaftar.
+terbuka. Rilis Kawi-100M yang terdokumentasi rapi adalah portofolio untuk mendaftar.
 
 ## 10. Strategi teknis
 
 ### 10.1 Fondasi dari nol
 
-`src/lauca/scratch/` berisi autograd NumPy (Tensor, aturan rantai per operasi, urutan topologis),
+`src/kawi/scratch/` berisi autograd NumPy (Tensor, aturan rantai per operasi, urutan topologis),
 transformer mini (attention kausal, SwiGLU, RMSNorm), dan optimizer Adam manual. Test
 membandingkan loss dan gradiennya dengan PyTorch untuk blok transformer yang sama (selisih <
-1e-9). Model produksi (`src/lauca/model/`) memakai struktur yang sama, dijalankan PyTorch di GPU.
+1e-9). Model produksi (`src/kawi/model/`) memakai struktur yang sama, dijalankan PyTorch di GPU.
 
 ### 10.2 Arsitektur
 
 Decoder-only gaya Llama yang ditulis sendiri: RMSNorm pre-norm, RoPE, SwiGLU, Grouped-Query
-Attention, embedding di-tie. Nama modul kompatibel `LlamaForCausalLM`, jadi bobot Lauca bisa
+Attention, embedding di-tie. Nama modul kompatibel `LlamaForCausalLM`, jadi bobot Kawi bisa
 dijalankan di transformers, llama.cpp, dan Ollama tanpa kode khusus. Konteks 2048 token
 (kode butuh konteks lebih panjang dari prosa). Detail: [architecture.md](architecture.md).
 
@@ -227,7 +227,7 @@ teknik membawa pengetahuan 12 bidang (server, database, jaringan, keamanan, hard
 bentuk masalah nyata + solusinya; teks Inggris edukatif membawa dasar sains dan matematika; teks
 Indonesia menjaga kemampuan memahami instruksi Indonesia.
 
-Pipeline (`src/lauca/data/`):
+Pipeline (`src/kawi/data/`):
 
 1. **Normalisasi**: Unicode NFC; untuk kode, indentasi dan spasi dalam baris tidak disentuh.
 2. **Filter kualitas kode** (heuristik StarCoder/Codex): buang file minified (baris > 1000
@@ -248,16 +248,16 @@ Pipeline (`src/lauca/data/`):
 
 | Tahap | Isi | Status |
 |---|---|---|
-| P1 | Lauca-100M, 10.000 step x 524.288 token = ~5,2 miliar token, campuran di atas | siap dijalankan |
+| P1 | Kawi-100M, 10.000 step x 524.288 token = ~5,2 miliar token, campuran di atas | siap dijalankan |
 | P2 (annealing) | 10% akhir: LR turun ke 0, porsi `py` + `en` edukatif dinaikkan | rencana, diuji di 20M dulu |
-| P3 (tingkat repo) | File dari repo yang sama disambung dengan `<\|file_sep\|>`, konteks 4-8k | Lauca-300M |
+| P3 (tingkat repo) | File dari repo yang sama disambung dengan `<\|file_sep\|>`, konteks 4-8k | Kawi-300M |
 
 Training berjalan otomatis 2x seminggu di Kaggle, melanjutkan checkpoint, dengan eval bpb per
 sumber, HumanEval/MBPP, dan MMLU bidang teknik setiap akhir sesi.
 
 ### 10.6 Instruction tuning (SFT)
 
-Format chat Lauca: `<|system|>`, `<|user|>`, `<|assistant|>`, `<|end|>`; pesan asisten boleh
+Format chat Kawi: `<|system|>`, `<|user|>`, `<|assistant|>`, `<|end|>`; pesan asisten boleh
 punya field `reasoning` yang ditulis di antara `<|think|>` dan `<|/think|>`. Loss hanya dihitung
 pada jawaban asisten.
 
@@ -276,11 +276,11 @@ investasi terpenting di F4, dan bisa diperbanyak lewat F5.
 
 ### 10.7 Belajar dari eksekusi dan verifikasi (pembelajaran otomatis yang sah)
 
-Ini cara Lauca memperbaiki dirinya tanpa model lain, mengikuti ide
+Ini cara Kawi memperbaiki dirinya tanpa model lain, mengikuti ide
 [STaR](https://arxiv.org/abs/2203.14465) dan [SelfCodeAlign](https://arxiv.org/abs/2410.24198):
 
-1. Lauca membuat beberapa solusi untuk soal yang punya unit test (MBPP/APPS train, soal buatan sendiri).
-2. Solusi dijalankan di sandbox (`lauca.eval.code.run_program`); hanya yang lolos test disimpan.
+1. Kawi membuat beberapa solusi untuk soal yang punya unit test (MBPP/APPS train, soal buatan sendiri).
+2. Solusi dijalankan di sandbox (`kawi.eval.code.run_program`); hanya yang lolos test disimpan.
 3. Solusi yang lolos dipakai sebagai data SFT putaran berikutnya.
 4. Setiap putaran harus menaikkan pass@1 di benchmark yang **tidak** dipakai untuk latihan.
 
@@ -307,12 +307,12 @@ Rincian lengkap di [evaluation.md](evaluation.md). Ringkasnya:
 - **bits-per-byte per sumber** (`py`, `code`, `git`, `tech`, `en`, `id`): kesehatan pretraining.
 - **HumanEval** ([Chen dkk., 2021](https://arxiv.org/abs/2107.03374)) dan **MBPP**
   ([Austin dkk., 2021](https://arxiv.org/abs/2108.07732)): pass@k berbasis eksekusi unit test.
-- **Pengetahuan lintas bidang** (`lauca eval-mc`): subjek MMLU ([arXiv:2009.03300](https://arxiv.org/abs/2009.03300))
+- **Pengetahuan lintas bidang** (`kawi eval-mc`): subjek MMLU ([arXiv:2009.03300](https://arxiv.org/abs/2009.03300))
   computer science, computer security, machine learning, electrical engineering, matematika.
 - **Golden set engineering** (`data/eval/golden.jsonl`, 48 prompt ID/EN, 25 kategori, field `domain`).
-- **Gerbang rilis** (`lauca gate`): bpb tidak boleh naik, pass@1 tidak boleh turun, metrik golden
+- **Gerbang rilis** (`kawi gate`): bpb tidak boleh naik, pass@1 tidak boleh turun, metrik golden
   tidak boleh turun melewati toleransi.
-- Nanti: MultiPL-E, CRUXEval, CrossCodeEval, SWE-bench, Lauca-EngBench-ID, dan Terminal-Bench untuk agent.
+- Nanti: MultiPL-E, CRUXEval, CrossCodeEval, SWE-bench, Kawi-EngBench-ID, dan Terminal-Bench untuk agent.
 
 ### 10.9 Interaksi alat
 
@@ -323,11 +323,11 @@ Dibahas di bagian 8 dan [agent.md](agent.md).
 Saran yang sudah berlaku sejak v0.3:
 
 1. **Backpropagation dari nol untuk pemahaman, bukan untuk produksi.** Autograd NumPy di
-   `lauca.scratch` membuktikan pemahaman dan diuji identik dengan PyTorch; produksi tetap PyTorch.
+   `kawi.scratch` membuktikan pemahaman dan diuji identik dengan PyTorch; produksi tetap PyTorch.
 2. **Kode, pengetahuan engineering, dan bahasa dilatih bersamaan**, bukan bergantian.
 3. **Kebijakan no-distillation ditulis eksplisit.** Banyak model kode kecil terlihat pintar karena
    dilatih dari jawaban GPT. Contohnya phi-1 ([arXiv:2306.11644](https://arxiv.org/abs/2306.11644))
-   memakai data sintetis GPT-3.5. Lauca menggantinya dengan belajar dari verifikasi (10.7).
+   memakai data sintetis GPT-3.5. Kawi menggantinya dengan belajar dari verifikasi (10.7).
 4. **Ablasi 20M sebelum setiap keputusan besar.**
 5. **Publikasikan hasil setiap fase**, syarat program hibah komputasi seperti TPU Research Cloud.
 
@@ -337,16 +337,16 @@ Saran baru untuk arah General-Purpose Engineering Intelligence:
    terbatas; memaksakan 12 bidang secara merata akan membuat semuanya dangkal. Karena itu kode
    tetap 45% dan tanya-jawab teknik 15% di 100M, lalu porsi bidang non-kode dinaikkan di 300M-1B
    setelah ablasi membuktikan tidak menurunkan kemampuan kode.
-7. **Verifier per bidang adalah aset terpenting Lauca.** Model besar bisa meminjam kecerdasan dari
-   model lain; Lauca tidak. Satu-satunya sumber belajar mandiri yang jujur adalah lingkungan yang
+7. **Verifier per bidang adalah aset terpenting Kawi.** Model besar bisa meminjam kecerdasan dari
+   model lain; Kawi tidak. Satu-satunya sumber belajar mandiri yang jujur adalah lingkungan yang
    bisa memeriksa jawaban: interpreter, SQLite, shell sandbox, docker build, simulator Verilog.
    Setiap verifier baru membuka satu bidang untuk pembelajaran otomatis (bagian 10.7).
-8. **Bangun Lauca-EngBench-ID**: benchmark buatan sendiri, 12 bidang x minimal 20 soal, berbahasa
+8. **Bangun Kawi-EngBench-ID**: benchmark buatan sendiri, 12 bidang x minimal 20 soal, berbahasa
    Indonesia, setiap soal punya jawaban yang bisa diverifikasi (dieksekusi atau pilihan ganda).
    Ditambah HumanEval-ID (terjemahan manual 164 soal HumanEval). Keduanya bisa menjadi kontribusi
-   publik pertama Lauca dan mengukur hal yang tidak diukur benchmark lain.
-9. **Pisahkan nama model dan nama kemampuan.** Lauca Base, Lauca Instruct, dan Lauca Agent adalah
-   tahap dari model yang sama, bukan produk berbeda. Ini menjaga identitas "Lauca adalah model".
+   publik pertama Kawi dan mengukur hal yang tidak diukur benchmark lain.
+9. **Pisahkan nama model dan nama kemampuan.** Kawi Base, Kawi Instruct, dan Kawi Agent adalah
+   tahap dari model yang sama, bukan produk berbeda. Ini menjaga identitas "Kawi adalah model".
 10. **Agent dimulai dari lingkungan kecil yang terverifikasi**, bukan dari repo besar: perbaiki satu
     fungsi, jalankan test, baca error, ulangi. SWE-bench dan Terminal-Bench menjadi target akhir.
 11. **Domain token untuk bidang tidak perlu.** Model belajar bidang dari isi dokumen; menambah token

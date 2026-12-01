@@ -1,5 +1,5 @@
-from lauca.data import clean_records, dedup_records, find_contamination, is_indonesian, to_messages
-from lauca.data.clean import scrub_pii
+from kawi.data import clean_records, dedup_records, find_contamination, is_indonesian, to_messages
+from kawi.data.clean import scrub_pii
 
 
 def test_is_indonesian():
@@ -54,7 +54,7 @@ def test_contamination():
 
 def test_decontaminator_catches_benchmark_leak():
     """Dokumen latih yang menyalin 13-gram dari soal benchmark harus terdeteksi."""
-    from lauca.data.code import Decontaminator
+    from kawi.data.code import Decontaminator
 
     bench = (
         "def add(a, b):\n"
@@ -81,8 +81,8 @@ def test_decontaminator_catches_benchmark_leak():
 
 
 def test_iter_clean_docs_drops_contaminated():
-    from lauca.data.code import Decontaminator
-    from lauca.data.shards import iter_clean_docs
+    from kawi.data.code import Decontaminator
+    from kawi.data.shards import iter_clean_docs
 
     bench = (
         "def mul(a, b):\n"

@@ -1,7 +1,7 @@
-"""Konversi model Lauca (format HF Llama) ke GGUF memakai convert_hf_to_gguf.py dari llama.cpp.
+"""Konversi model Kawi (format HF Llama) ke GGUF memakai convert_hf_to_gguf.py dari llama.cpp.
 
-Tokenizer Lauca dilatih sendiri, jadi hash pre-tokenizer-nya tidak terdaftar di llama.cpp.
-Pre-tokenizer Lauca adalah ByteLevel standar GPT-2, jadi kita beri tahu konverter untuk
+Tokenizer Kawi dilatih sendiri, jadi hash pre-tokenizer-nya tidak terdaftar di llama.cpp.
+Pre-tokenizer Kawi adalah ByteLevel standar GPT-2, jadi kita beri tahu konverter untuk
 memakai tipe "gpt-2".
 
     python scripts/convert_gguf.py --llama-cpp /path/llama.cpp artifacts/hf --outtype q8_0 --outfile x.gguf

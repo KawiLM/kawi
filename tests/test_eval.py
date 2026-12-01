@@ -2,9 +2,9 @@ import json
 
 import pytest
 
-from lauca.cli import main
-from lauca.eval import aggregate, check_format, gate, is_refusal, score_item
-from lauca.eval.lm import run_golden
+from kawi.cli import main
+from kawi.eval import aggregate, check_format, gate, is_refusal, score_item
+from kawi.eval.lm import run_golden
 
 
 def test_check_format():

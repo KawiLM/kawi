@@ -1,11 +1,11 @@
 import torch
 import torch.nn.functional as F
 
-from lauca.data.shards import iter_clean_docs
-from lauca.data.sources import PARTS, TECH_SITES, Source, _record, keep
-from lauca.eval.mc import evaluate_mc, load_mc, make_scorer
-from lauca.model import Lauca, LaucaConfig
-from lauca.tokenizer import BOS, LaucaTokenizer
+from kawi.data.shards import iter_clean_docs
+from kawi.data.sources import PARTS, TECH_SITES, Source, _record, keep
+from kawi.eval.mc import evaluate_mc, load_mc, make_scorer
+from kawi.model import Kawi, KawiConfig
+from kawi.tokenizer import BOS, KawiTokenizer
 
 
 def test_stackexchange_site_filter():
@@ -27,9 +27,9 @@ def test_mixed_kind_keeps_code_and_scrubs_pii():
 
 
 def test_mc_scorer_matches_manual_logprob(tokenizer_dir):
-    tok = LaucaTokenizer(tokenizer_dir)
+    tok = KawiTokenizer(tokenizer_dir)
     torch.manual_seed(0)
-    model = Lauca(LaucaConfig(vocab_size=tok.vocab_size, dim=32, n_layers=1, n_heads=2, n_kv_heads=1,
+    model = Kawi(KawiConfig(vocab_size=tok.vocab_size, dim=32, n_layers=1, n_heads=2, n_kv_heads=1,
                               ffn_dim=64, max_seq_len=64)).eval()
     score = make_scorer(model, tok)
     ctx, cont = "Question: apa itu TCP?\nAnswer:", " protokol"

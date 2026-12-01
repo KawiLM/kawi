@@ -1,6 +1,6 @@
 # Fondasi: neural network & backpropagation dari nol
 
-`src/lauca/scratch/` adalah implementasi Lauca paling dasar: tanpa PyTorch, hanya NumPy.
+`src/kawi/scratch/` adalah implementasi Kawi paling dasar: tanpa PyTorch, hanya NumPy.
 Tujuannya memahami dan **membuktikan** setiap langkah matematika yang nanti dijalankan PyTorch
 di GPU, bukan untuk melatih model produksi.
 
@@ -23,7 +23,7 @@ Broadcasting ditangani `_unbroadcast`: gradien dijumlahkan kembali ke bentuk asl
 
 ## Pemetaan ke model produksi
 
-| Konsep | `lauca.scratch` | `lauca.model` (PyTorch) |
+| Konsep | `kawi.scratch` | `kawi.model` (PyTorch) |
 |---|---|---|
 | Embedding | `emb.take_rows(idx)` | `nn.Embedding` |
 | Posisi | embedding posisi belajar | RoPE (tanpa parameter) |
@@ -36,7 +36,7 @@ Broadcasting ditangani `_unbroadcast`: gradien dijumlahkan kembali ke bentuk asl
 | Optimizer | `adam_step` | `torch.optim.AdamW` + cosine LR, grad clip, fp16 GradScaler |
 
 Selisih produksi dari versi scratch hanya soal **efisiensi** (kernel GPU, presisi campuran,
-paralel 2 GPU) dan **skala**, bukan soal algoritma. Itu sebabnya Lauca memakai PyTorch untuk
+paralel 2 GPU) dan **skala**, bukan soal algoritma. Itu sebabnya Kawi memakai PyTorch untuk
 produksi tanpa melanggar prinsip "dibangun dari nol": arsitektur, tokenizer, data, training
 loop, dan evaluasi tetap ditulis sendiri, dan tidak ada bobot pretrained yang dipakai.
 

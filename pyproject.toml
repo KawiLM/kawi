@@ -3,9 +3,9 @@ requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "lauca"
-version = "0.3.0.dev0"
-description = "Lauca: AI model untuk software engineering dan programming, dibangun dari nol (autograd, arsitektur, tokenizer, data, pretraining, SFT, evaluasi)."
+name = "kawi"
+version = "0.3.2.dev0"
+description = "Kawi: AI model untuk software engineering dan programming, dibangun dari nol (autograd, arsitektur, tokenizer, data, pretraining, SFT, evaluasi)."
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
@@ -23,10 +23,10 @@ hub = ["huggingface_hub>=0.23", "datasets>=2.19"]
 dev = ["pytest>=7.0", "ruff>=0.4", "transformers>=4.40"]
 
 [project.scripts]
-lauca = "lauca.cli:main"
+kawi = "kawi.cli:main"
 
 [project.urls]
-Repository = "https://github.com/aryasep-a/Lauca"
+Repository = "https://github.com/KawiLM/kawi"
 
 [tool.setuptools.packages.find]
 where = ["src"]

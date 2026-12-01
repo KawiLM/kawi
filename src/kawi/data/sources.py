@@ -1,4 +1,4 @@
-"""Katalog sumber korpus pretraining Lauca.
+"""Katalog sumber korpus pretraining Kawi.
 
 Setiap *bagian* (part) diproses dalam satu sesi Kaggle CPU dan menghasilkan shard
 `train_<part>_NNNN.bin`. Awalan part sebelum "-" adalah nama sumber yang dipakai `train.mix`
@@ -29,7 +29,7 @@ FW2 = "HuggingFaceFW/fineweb-2"
 WIKI = "wikimedia/wikipedia"
 SE = "common-pile/stackexchange_filtered"
 
-# Situs Stack Exchange yang mencakup 12 bidang Lauca (software, CS, database, jaringan, server/Linux,
+# Situs Stack Exchange yang mencakup 12 bidang Kawi (software, CS, database, jaringan, server/Linux,
 # DevOps/cloud, keamanan, ML, hardware/elektronika, arsitektur sistem). Situs meta tidak dipakai.
 TECH_SITES = frozenset(
     [f"{s}.stackexchange.com" for s in (
@@ -185,7 +185,7 @@ def tokenizer_sample(n_docs: int = 500_000, max_chars: int = 10_000, seed: int =
     Porsi Indonesia sengaja di atas porsinya di pretraining (20%) supaya kata Indonesia tetap
     mendapat token utuh dan tidak terpecah jadi banyak potongan.
     """
-    from lauca.data.clean import normalize_text
+    from kawi.data.clean import normalize_text
 
     groups = {
         "code": ([PARTS["py-p00"].sources[0], *PARTS["code-p00"].sources, PARTS["git-p00"].sources[0]], 0.45),

@@ -2,9 +2,8 @@
 
 An AI language model for software engineering and computer engineering, built from
 scratch: the autograd engine, architecture, tokenizer, dataset pipeline, pretraining,
-SFT, and evaluation all live in this repo. A continuation of
-[Lauca](https://github.com/aryasep-a/Lauca); the code package is still named `lauca`
-and will be migrated to `kawi` in stages.
+SFT, and evaluation all live in this repo. Formerly known as Lauca
+([aryasep-a/Lauca](https://github.com/aryasep-a/Lauca)).
 
 ## Principles
 
@@ -34,13 +33,13 @@ python -c "import sys,json; sys.path.insert(0,'tests'); from conftest import mak
 open('corpus.jsonl','w').write(''.join(json.dumps({'text':d})+'\n' for d in make_corpus(1500,1))); \
 open('code.jsonl','w').write(''.join(json.dumps({'text':d})+'\n' for d in make_code(600,1)))"
 
-lauca tokenizer corpus.jsonl code.jsonl --vocab-size 512 --out artifacts/tiny/tokenizer
-lauca prepare corpus.jsonl --tokenizer artifacts/tiny/tokenizer --out artifacts/tiny/data \
+kawi tokenizer corpus.jsonl code.jsonl --vocab-size 512 --out artifacts/tiny/tokenizer
+kawi prepare corpus.jsonl --tokenizer artifacts/tiny/tokenizer --out artifacts/tiny/data \
               --min-chars 50 --part id-p00
-lauca prepare code.jsonl --tokenizer artifacts/tiny/tokenizer --out artifacts/tiny/data \
+kawi prepare code.jsonl --tokenizer artifacts/tiny/tokenizer --out artifacts/tiny/data \
               --min-chars 20 --part py-p00 --kind code --fim-rate 0.5
-lauca train --config configs/lauca-tiny.yaml
-lauca generate --ckpt artifacts/tiny/run/best.pt --tokenizer artifacts/tiny/tokenizer \
+kawi train --config configs/kawi-tiny.yaml
+kawi generate --ckpt artifacts/tiny/run/best.pt --tokenizer artifacts/tiny/tokenizer \
                --prompt "def add(a, b):" --suffix "    return c"
 ```
 
@@ -54,7 +53,7 @@ pytest
 ## Structure
 
 ```
-src/lauca/
+src/kawi/
   scratch/        from-scratch NumPy autograd, gradients tested identical to PyTorch
   model/          production architecture + generate with KV cache
   tokenizer.py    32k BPE, 24 special tokens, chat template
@@ -62,7 +61,7 @@ src/lauca/
   train.py        pretraining/SFT: fp16, DDP, resume, time budget
   eval/           bpb per source, HumanEval/MBPP, MMLU, release gate
   export.py       export to Hugging Face Llama format
-configs/          lauca-tiny, lauca-20m (ablation), lauca-100m, lauca-100m-sft
+configs/          kawi-tiny, kawi-20m (ablation), kawi-100m, kawi-100m-sft
 kaggle/           prepare (CPU) and pretrain (2x T4) kernels
 docs/             PLAN, roadmap, architecture, evaluation, setup
 ```

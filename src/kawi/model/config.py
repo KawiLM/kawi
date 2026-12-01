@@ -1,4 +1,4 @@
-"""Konfigurasi arsitektur Lauca.
+"""Konfigurasi arsitektur Kawi.
 
 Arsitektur decoder-only gaya Llama (RMSNorm, RoPE, SwiGLU, GQA) supaya bobot
 bisa diekspor ke format `LlamaForCausalLM` Hugging Face lalu dikonversi ke GGUF
@@ -11,7 +11,7 @@ from dataclasses import asdict, dataclass, fields
 
 
 @dataclass
-class LaucaConfig:
+class KawiConfig:
     vocab_size: int = 32000
     dim: int = 768
     n_layers: int = 12
@@ -53,7 +53,7 @@ class LaucaConfig:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, d: dict) -> LaucaConfig:
+    def from_dict(cls, d: dict) -> KawiConfig:
         names = {f.name for f in fields(cls)}
         unknown = set(d) - names
         if unknown:
