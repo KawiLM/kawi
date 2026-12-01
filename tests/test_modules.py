@@ -213,7 +213,7 @@ def test_adam_step():
 
 
 def test_optimizer_validation():
-    layer = LinearLinear(2, 2)
+    layer = Linear(2, 2)
     with pytest.raises(ValueError):
         SGD(layer.parameters(), lr=-0.1)
     with pytest.raises(ValueError):
