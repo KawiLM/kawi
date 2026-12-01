@@ -7,6 +7,7 @@ from .modules import (
     Tanh,
     Softmax,
     Dropout,
+    LayerNorm,
     Sequential,
 )
 from .losses import CrossEntropyLoss, MSELoss
@@ -20,6 +21,7 @@ __all__ = [
     "Tanh",
     "Softmax",
     "Dropout",
+    "LayerNorm",
     "Sequential",
     "CrossEntropyLoss",
     "MSELoss",
