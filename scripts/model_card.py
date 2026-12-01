@@ -13,14 +13,15 @@ license: {license}
 language: [code, en, id]
 library_name: transformers
 pipeline_tag: text-generation
-tags: [code, software-engineering, indonesian, lauca, from-scratch, fill-in-the-middle, llama-architecture, gguf]
+tags: [code, software-engineering, computer-engineering, indonesian, lauca, from-scratch, fill-in-the-middle, llama-architecture, gguf]
 datasets: [bigcode/starcoderdata, jon-tow/starcoderdata-python-edu, HuggingFaceTB/smollm-corpus,
-           HuggingFaceFW/fineweb-2, wikimedia/wikipedia]
+           common-pile/stackexchange_filtered, HuggingFaceFW/fineweb-2, wikimedia/wikipedia]
 ---
 
 # Lauca {stage_title} v{version}
 
-Model AI untuk **pemrograman dan software engineering**, {params_m}M parameter, **dilatih dari nol**:
+Model AI untuk **software engineering, programming, dan computer engineering**, {params_m}M parameter,
+**dilatih dari nol**:
 arsitektur, tokenizer, dan bobot dibuat sendiri, tidak diturunkan dari model atau API AI lain.
 Memahami instruksi bahasa Indonesia dan Inggris, serta kode di 13 bahasa pemrograman.
 
@@ -40,6 +41,7 @@ Memahami instruksi bahasa Indonesia dan Inggris, serta kode di 13 bahasa pemrogr
 
 `bpb` (bits-per-byte) dihitung pada split validasi korpus sendiri (total dan per sumber); makin
 kecil makin baik. `pass@1` = persentase soal HumanEval/MBPP yang lolos unit test (greedy).
+`acc_norm` = akurasi pilihan ganda MMLU bidang teknik (tebakan acak = 0,25).
 
 ## Cara pakai
 
@@ -56,14 +58,15 @@ GGUF (llama.cpp): `llama-cli -m lauca-100m-{stage}-q8_0.gguf {gguf_flags}`
 
 | Sumber | Porsi | Lisensi |
 |---|---|---|
-| [starcoderdata-python-edu](https://huggingface.co/datasets/jon-tow/starcoderdata-python-edu) (skor >= 3) | 20% | CC-BY-4.0 |
-| [StarCoderData](https://huggingface.co/datasets/bigcode/starcoderdata): 12 bahasa | 22% | Terms of Use The Stack |
-| StarCoderData: commit, issue, notebook | 8% | Terms of Use The Stack |
-| [FineWeb-Edu (SmolLM-Corpus)](https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus) | 30% | ODC-By 1.0 |
-| [FineWeb-2](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2) `ind_Latn` + [Wikipedia](https://huggingface.co/datasets/wikimedia/wikipedia) `20231101.id` | 20% | ODC-By 1.0 / CC BY-SA 4.0 |
+| [starcoderdata-python-edu](https://huggingface.co/datasets/jon-tow/starcoderdata-python-edu) (skor >= 3) | 18% | CC-BY-4.0 |
+| [StarCoderData](https://huggingface.co/datasets/bigcode/starcoderdata): 12 bahasa | 20% | Terms of Use The Stack |
+| StarCoderData: commit, issue, notebook | 7% | Terms of Use The Stack |
+| [Stack Exchange situs teknik + Stack Overflow (Common Pile)](https://huggingface.co/datasets/common-pile/stackexchange_filtered) | 15% | CC BY-SA |
+| [FineWeb-Edu (SmolLM-Corpus)](https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus) | 25% | ODC-By 1.0 |
+| [FineWeb-2](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2) `ind_Latn` + [Wikipedia](https://huggingface.co/datasets/wikimedia/wikipedia) `20231101.id` | 15% | ODC-By 1.0 / CC BY-SA 4.0 |
 
 50% dokumen kode dilatih dengan format fill-in-the-middle. Data latih didekontaminasi terhadap
-HumanEval dan MBPP (13-gram). Shard tersimpan di `{data_repo}`.
+HumanEval, MBPP, dan MMLU bidang teknik (13-gram). Shard tersimpan di `{data_repo}`.
 
 ## Keterbatasan
 
@@ -94,6 +97,8 @@ def main() -> None:
     for bench, r in (ev.get("code") or {}).items():
         if "pass@1" in r:
             rows.append(f"| {bench} pass@1 | {r['pass@1']} |")
+    for bench, r in (ev.get("knowledge") or {}).items():
+        rows.append(f"| {bench} acc_norm | {r.get('acc_norm')} |")
     for src, r in (ev.get("by_source") or {}).items():
         rows.append(f"| bpb {src} | {r.get('bpb')} |")
     for k, v in (ev.get("golden") or {}).items():

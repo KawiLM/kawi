@@ -37,6 +37,7 @@ jobs:
           lauca eval --ckpt artifacts/tiny/run/best.pt --tokenizer artifacts/tiny/tokenizer --data-dir artifacts/tiny/data --out eval.json
           lauca export --ckpt artifacts/tiny/run/best.pt --tokenizer artifacts/tiny/tokenizer --out artifacts/tiny/hf
           lauca eval-code --ckpt artifacts/tiny/run/best.pt --tokenizer artifacts/tiny/tokenizer --tasks data/eval/smoke_code.jsonl --max-new-tokens 32 --out eval.json
-          python -c "import json; e=json.load(open('eval.json')); assert 'by_source' in e and 'smoke_code' in e['code'], e.keys()"
+          lauca eval-mc --ckpt artifacts/tiny/run/best.pt --tokenizer artifacts/tiny/tokenizer --tasks data/eval/smoke_mc.jsonl --out eval.json
+          python -c "import json; e=json.load(open('eval.json')); assert 'by_source' in e and 'smoke_code' in e['code'] and 'knowledge' in e, e.keys()"
           lauca generate --ckpt artifacts/tiny/run/best.pt --tokenizer artifacts/tiny/tokenizer --prompt "def add(a, b):" --max-new-tokens 20
           lauca generate --ckpt artifacts/tiny/run/best.pt --tokenizer artifacts/tiny/tokenizer --prompt "def add(a, b):" --suffix "    return c" --max-new-tokens 20

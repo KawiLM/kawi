@@ -1,4 +1,4 @@
-# Lauca-100M base: pretraining dari nol untuk kode + bahasa (Inggris & Indonesia).
+# Lauca-100M base: pretraining dari nol untuk kode + pengetahuan engineering + bahasa (Inggris & Indonesia).
 # Target hardware: Kaggle 2x T4 (fp16, torchrun --nproc_per_node=2), sesi <= 12 jam.
 model:
   vocab_size: auto        # 32000 dari tokenizer Lauca (24 token spesial di ID 0-23)
@@ -30,13 +30,14 @@ train:
   max_minutes: 650        # berhenti rapi sebelum batas 12 jam Kaggle
   dtype: auto             # T4 -> float16 + GradScaler
   compile: false
-  # campuran data (lihat data/README.md). Kode total 50%: py + code + git.
+  # campuran data (lihat data/README.md). Kode 45% (py + code + git), tanya-jawab teknik 15%.
   mix:
-    py: 0.20              # Python berkualitas edukatif (starcoderdata-python-edu, skor >= 3)
-    code: 0.22            # 12 bahasa lain: JS/TS, Java, C/C++, C#, Go, Rust, PHP, Kotlin, Shell, SQL
-    git: 0.08             # commit (diff + pesan), issue GitHub, notebook Jupyter
-    en: 0.30              # FineWeb-Edu: teks edukatif bahasa Inggris (sains, matematika, teknik)
-    id: 0.20              # Wikipedia + FineWeb-2 bahasa Indonesia
+    py: 0.18              # Python berkualitas edukatif (starcoderdata-python-edu, skor >= 3)
+    code: 0.20            # 12 bahasa lain: JS/TS, Java, C/C++, C#, Go, Rust, PHP, Kotlin, Shell, SQL
+    git: 0.07             # commit (diff + pesan), issue GitHub, notebook Jupyter
+    tech: 0.15            # Stack Exchange: server, Linux, DB, jaringan, keamanan, elektronika, ML + Stack Overflow
+    en: 0.25              # FineWeb-Edu: teks edukatif bahasa Inggris (sains, matematika, teknik)
+    id: 0.15              # Wikipedia + FineWeb-2 bahasa Indonesia
 gate:
   bpb_min_gain: 0.0
   code_max_drop: {humaneval: 0.0, mbpp: 0.0}

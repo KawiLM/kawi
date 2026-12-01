@@ -185,6 +185,27 @@ def cmd_eval_code(a) -> int:
     return 0
 
 
+def cmd_eval_mc(a) -> int:
+    import torch
+
+    from lauca.eval.mc import evaluate_mc, load_mc, make_scorer, merge_into
+    from lauca.tokenizer import LaucaTokenizer
+    from lauca.train import load_model
+
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    model, ck = load_model(a.ckpt, device=device)
+    model.eval()
+    score = make_scorer(model, LaucaTokenizer(a.tokenizer), device=device)
+    for name in a.tasks.split(","):
+        res = evaluate_mc(load_mc(name, a.limit), score)
+        res["step"] = ck["step"]
+        key = Path(name).stem if name.endswith(".jsonl") else name
+        print(json.dumps({key: {k: v for k, v in res.items() if k != "by_subject"}}, indent=2))
+        if a.out:
+            merge_into(a.out, key, res)
+    return 0
+
+
 def cmd_gate(a) -> int:
     from lauca.eval.gate import gate
 
@@ -261,7 +282,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--min-chars", type=int, default=200)
     s.add_argument("--no-langid", action="store_true", help="matikan filter bahasa Indonesia")
     s.add_argument("--part", default="", help="label <sumber>-<bagian>, mis. code-p00 (sumber dipakai config mix)")
-    s.add_argument("--kind", default="text", choices=["text", "code"], help="code: indentasi utuh + filter kode")
+    s.add_argument("--kind", default="text", choices=["text", "code", "mixed"],
+                   help="code: indentasi utuh + filter kode; mixed: prosa + kode (tanya-jawab teknis)")
     s.add_argument("--fim-rate", type=float, default=0.0, help="peluang dokumen kode diubah ke format FIM")
     s.add_argument("--max-tokens", type=int, default=0, help="berhenti setelah N token train (0 = semua)")
     s.set_defaults(func=cmd_prepare)
@@ -310,6 +332,14 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--workers", type=int, default=4)
     s.add_argument("--out", help="file eval JSON; hasil ditambahkan di kunci `code`")
     s.set_defaults(func=cmd_eval_code)
+
+    s = sub.add_parser("eval-mc", help="pengetahuan lintas bidang: pilihan ganda (log-likelihood)")
+    s.add_argument("--ckpt", required=True)
+    s.add_argument("--tokenizer", default="artifacts/tokenizer")
+    s.add_argument("--tasks", default="mmlu-eng", help="mmlu-eng, mmlu:<subjek>, atau path .jsonl (pisah koma)")
+    s.add_argument("--limit", type=int)
+    s.add_argument("--out", help="file eval JSON; hasil ditambahkan di kunci `knowledge`")
+    s.set_defaults(func=cmd_eval_mc)
 
     s = sub.add_parser("gate", help="kandidat vs rilis sebelumnya")
     s.add_argument("--candidate", required=True)

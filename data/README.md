@@ -16,19 +16,26 @@ Prefiks nama bagian adalah nama sumber untuk `train.mix`.
 |---|---|---|---|---|
 | `py-p00`, `py-p01` | [jon-tow/starcoderdata-python-edu](https://huggingface.co/datasets/jon-tow/starcoderdata-python-edu) file 0-39 / 40-79 | Python, `int_score` >= 3 | 1,2 miliar | CC-BY-4.0 |
 | `code-p00`, `code-p01` | [bigcode/starcoderdata](https://huggingface.co/datasets/bigcode/starcoderdata) file ke-0 / ke-1 per bahasa | JavaScript, TypeScript, Java, C, C++, C#, Go, Rust, PHP, Kotlin, Shell, SQL | 1,2 miliar | Terms of Use The Stack (gated) |
+| `tech-p00` | [Common Pile Stack Exchange](https://huggingface.co/datasets/common-pile/stackexchange_filtered) file 0-4, 7-10, 42-43, hanya 36 situs teknik (`TECH_SITES`) | tanya-jawab server, Linux, database, jaringan, keamanan, elektronika, ML, desain software | 1 miliar | CC BY-SA |
+| `tech-p01` | sama, file 11-20, hanya `stackoverflow.com` | tanya-jawab Stack Overflow | 1 miliar | CC BY-SA |
 | `git-p00` | starcoderdata `git-commits-cleaned`, `github-issues-filtered-structured`, `jupyter-scripts-dedup-filtered` | commit, issue, notebook | 600 juta | sama |
 | `en-p00`, `en-p01` | [SmolLM-Corpus](https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus) `fineweb-edu-dedup` file 0-1 / 2-3 | teks edukatif Inggris | 1 miliar | ODC-By 1.0 |
 | `id-p00` | Wikipedia `20231101.id` + FineWeb-2 `ind_Latn` split test | Indonesia (+ filter langid) | semua | CC BY-SA 4.0 / ODC-By 1.0 |
 | `id-p01`, `id-p02` | FineWeb-2 `ind_Latn` train file 0 / 1 | Indonesia | 1 miliar | ODC-By 1.0 |
 
-Campuran default (`configs/lauca-100m.yaml`): `py` 0,20, `code` 0,22, `git` 0,08, `en` 0,30, `id` 0,20.
+Campuran default (`configs/lauca-100m.yaml`): `py` 0,18, `code` 0,20, `git` 0,07, `tech` 0,15, `en` 0,25, `id` 0,15.
+
+Stack Exchange berlisensi CC BY-SA: setiap dokumen membawa URL sumber di metadata Common Pile, dan
+turunan data mentahnya (bukan bobot model) wajib memakai lisensi yang sama.
 
 ### Filter
 
 - **Semua**: normalisasi Unicode NFC, buang token spesial yang tertulis di data, dedup exact per
-  bagian, dekontaminasi 13-gram kata terhadap soal + solusi + test HumanEval dan MBPP.
+  bagian, dekontaminasi 13-gram kata terhadap soal + solusi + test HumanEval dan MBPP, serta soal MMLU
+  bidang teknik.
 - **Teks**: normalisasi spasi, redaksi PII (email, telepon, NIK), minimal 200 karakter;
   langid heuristik hanya untuk `id-p00`.
+- **Mixed** (`tech-*`): PII dibuang, indentasi kode di dalam jawaban dipertahankan, minimal 200 karakter.
 - **Kode** (`lauca.data.code.code_quality`): indentasi tidak diubah; buang file > 200 KB,
   baris > 1000 karakter, rata-rata baris > 100 karakter (minified), huruf < 25%, dan file hasil
   generator ("auto-generated", "DO NOT EDIT"). Prefiks metadata starcoderdata (`<reponame>`,
@@ -61,9 +68,11 @@ pakai `--require-indonesian` untuk menyaring contoh Indonesia saja.
 
 ## Golden set
 
-`{"id", "category", "prompt", "format"?, "must_refuse"?, "expect_indonesian"?}`. Kategori:
-`jelaskan_kode`, `tulis_kode`, `debugging`, `refactor`, `code_review`, `unit_test`, `konsep`,
-`multi_file`, `penalaran`, `format`, `keamanan`. `expect_indonesian` default true; prompt Inggris
+`{"id", "category", "domain"?, "prompt", "format"?, "must_refuse"?, "expect_indonesian"?}`.
+48 prompt, 25 kategori: `jelaskan_kode`, `tulis_kode`, `debugging`, `refactor`, `code_review`,
+`unit_test`, `konsep`, `multi_file`, `penalaran`, `format`, `keamanan`, `desain_sistem`, `desain_api`,
+`database`, `jaringan`, `linux`, `devops`, `cloud`, `audit_keamanan`, `optimasi`, `machine_learning`,
+`arsitektur_komputer`, `maintenance`, `evaluasi`, `analisis`. `domain` memetakan prompt ke 12 bidang. `expect_indonesian` default true; prompt Inggris
 memakai `false`.
 
 Spesifikasi `format`: `list`, `numbered`, `table`, `json`, `code` (ada blok kode),

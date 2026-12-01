@@ -17,7 +17,7 @@ ekspor sama dengan model asli (toleransi 1e-4) dan template chat-nya identik.
 ## Tokenizer
 
 BPE byte-level (pre-tokenizer GPT-2) 32.000 token, dilatih dari 500 ribu dokumen campuran
-(~45% kode dari bagian `py`/`code`, ~25% Inggris, ~30% Indonesia). Normalisasi mode kode tidak
+(~45% kode dari bagian `py`/`code`/`git`, ~10% tanya-jawab teknik, ~17% Inggris, ~28% Indonesia). Normalisasi mode kode tidak
 menyentuh indentasi, jadi BPE belajar token untuk blok spasi/tab. Token spesial punya ID tetap
 dan sudah ada sejak pretraining supaya tahap berikutnya tidak perlu mengubah vocab:
 
@@ -51,7 +51,7 @@ Saat inferensi: `lauca generate --prompt "awal" --suffix "akhir"`.
 ## Campuran data
 
 `TokenLoader` mengambil sampel shard per sumber sesuai bobot `train.mix` di config
-(`py` 0,20, `code` 0,22, `git` 0,08, `en` 0,30, `id` 0,20). Nama sumber diambil dari prefiks
+(`py` 0,18, `code` 0,20, `git` 0,07, `tech` 0,15, `en` 0,25, `id` 0,15). Nama sumber diambil dari prefiks
 nama bagian (`py-p00` -> `py`). Rincian sumber di [data/README.md](../data/README.md).
 
 ## Anggaran komputasi Lauca-100M

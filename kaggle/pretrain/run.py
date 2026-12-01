@@ -107,6 +107,8 @@ if (out / "best.pt").exists():
     # pass@1 greedy; model base dievaluasi sebagai autocomplete (prompt = signature + docstring)
     sh(f"lauca eval-code --ckpt {out}/best.pt --tokenizer {data}/tokenizer --tasks humaneval,mbpp "
        f"--out {out}/eval.json || true")
+    sh(f"lauca eval-mc --ckpt {out}/best.pt --tokenizer {data}/tokenizer --tasks mmlu-eng "
+       f"--out {out}/eval.json || true")
 upload(["ckpt.pt", "best.pt", "log.jsonl", "summary.json", "eval.json"],
        f"sesi selesai: step {summary['step']} ({summary['stop']}), val {summary['val_loss']}")
 Path("/kaggle/working").mkdir(exist_ok=True)

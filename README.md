@@ -1,12 +1,17 @@
 # Lauca
 
-Lauca adalah **AI model untuk software engineering dan programming yang dibangun dari nol**.
+Lauca adalah **General-Purpose Engineering Intelligence Model**: satu AI model yang dibangun dari nol
+untuk software engineering, programming, dan computer engineering secara luas.
 Bukan aplikasi, bukan wrapper API, dan bukan fine-tune model orang lain: neural network,
 arsitektur, tokenizer, dataset, pretraining, instruction tuning, dan evaluasinya dibangun di
 repo ini, lalu dirilis sebagai bobot terbuka di Hugging Face (format `transformers` + GGUF).
 
-Lauca memahami bahasa manusia (Indonesia dan Inggris) dan bahasa pemrograman (Python sebagai
-fokus, plus 12 bahasa lain). Arah, prinsip, dan alasan setiap keputusan ada di
+Lauca dilatih untuk 10 kemampuan (coding, debugging, building, evaluating, auditing, testing,
+designing, optimizing, analyzing, maintaining) di 12 bidang, dari bahasa pemrograman, algoritma,
+database, web, jaringan, cloud, Linux, DevOps, keamanan, dan ML sampai arsitektur komputer dan
+system design. Ia memahami bahasa manusia (Indonesia dan Inggris) dan bahasa pemrograman (Python
+sebagai fokus, plus 12 bahasa lain). Kemampuan agent (terminal, file, test) menyusul sebagai
+lapisan di atas model inti ([docs/agent.md](docs/agent.md)). Arah, prinsip, dan alasan setiap keputusan ada di
 [docs/PLAN.md](docs/PLAN.md); tahapannya di [docs/roadmap.md](docs/roadmap.md).
 
 | | Lauca-100M (rilis pertama) |
@@ -15,9 +20,9 @@ fokus, plus 12 bahasa lain). Arah, prinsip, dan alasan setiap keputusan ada di
 | Ukuran | 100,1 juta parameter (12 layer, dim 768, 12 head / 4 KV head, FFN 2048) |
 | Konteks | 2048 token |
 | Tokenizer | BPE byte-level 32.000 token, dilatih sendiri dari kode + Inggris + Indonesia; token FIM, repo, penalaran, dan alat |
-| Data | ~5,2 miliar token: 50% kode (Python edukatif, 12 bahasa, commit/issue/notebook), 30% Inggris edukatif, 20% Indonesia |
+| Data | ~5,2 miliar token: 45% kode (Python edukatif, 12 bahasa, commit/issue/notebook), 15% tanya-jawab teknik 12 bidang (Stack Exchange), 25% Inggris edukatif, 15% Indonesia |
 | Kemampuan dilatih | menulis kode kiri-ke-kanan, fill-in-the-middle, lalu instruksi SE dwibahasa (SFT) |
-| Evaluasi | bits-per-byte per sumber, HumanEval & MBPP pass@k (eksekusi unit test), golden set SE |
+| Evaluasi | bits-per-byte per sumber, HumanEval & MBPP pass@k (eksekusi unit test), MMLU bidang teknik, golden set engineering 48 prompt |
 | Hardware | Kaggle 2x T4 gratis, sesi 11 jam yang saling menyambung |
 
 Target realistis Lauca-100M adalah HumanEval pass@1 beberapa persen (pembanding:
@@ -42,14 +47,15 @@ src/lauca/
   data/           clean (teks/kode), code (filter, FIM, metadata, dekontaminasi),
                   sources (katalog bagian korpus), shards (uint16 + loader campuran)
   train.py        loop pretraining/SFT: fp16 + GradScaler, DDP torchrun, resume, batas waktu, mix
-  eval/           lm (bpb per sumber), code (HumanEval/MBPP pass@k), golden, gate
+  eval/           lm (bpb per sumber), code (HumanEval/MBPP pass@k), mc (MMLU teknik), golden, gate
   export.py       ekspor ke format Hugging Face Llama
   cli.py          perintah `lauca ...`
 configs/          lauca-tiny (uji CPU), lauca-20m (ablasi), lauca-100m, lauca-100m-sft
 kaggle/           kernel prepare (CPU) dan pretrain (GPU)
 scripts/          konversi GGUF, model card
-data/             data card, golden set SE, soal smoke, rubrik
-docs/             PLAN, roadmap, foundations, architecture, evaluation, setup
+data/             data card, golden set engineering, soal smoke, rubrik
+docs/             PLAN, roadmap, agent, foundations, architecture, evaluation, setup
+docs/brand/       identitas visual: logo, warna, tipografi, fotografi
 .github/workflows ci, prepare-data, pretrain (otomatis 2x/minggu), release
 ```
 

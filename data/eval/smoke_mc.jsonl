@@ -1,0 +1,3 @@
+{"subject": "smoke", "question": "Which data structure gives O(1) average lookup by key?", "choices": ["hash table", "linked list", "binary heap", "stack"], "answer": 0}
+{"subject": "smoke", "question": "Which Linux command lists files in a directory?", "choices": ["ls", "cd", "pwd", "kill"], "answer": 0}
+{"subject": "smoke", "question": "Which protocol is connection-oriented?", "choices": ["UDP", "TCP", "ICMP", "ARP"], "answer": 1}

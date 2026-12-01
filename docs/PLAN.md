@@ -1,53 +1,65 @@
 # Rencana Induk Lauca
 
-Dokumen ini adalah sumber kebenaran untuk arah Lauca: identitas, visi, misi, prinsip, strategi
-teknis, dan cara mengukur kemajuan. Roadmap per fase ada di [roadmap.md](roadmap.md).
+Dokumen ini adalah sumber kebenaran untuk arah Lauca: identitas, visi, misi, prinsip, cakupan
+kemampuan, strategi teknis, dan cara mengukur kemajuan. Tahapan per fase ada di
+[roadmap.md](roadmap.md), jalur menuju agent di [agent.md](agent.md), identitas visual di
+[brand/BRAND.md](brand/BRAND.md).
 
 ## 1. Identitas
 
 | | |
 |---|---|
 | Nama | **Lauca** |
+| Kategori | General-Purpose Engineering Intelligence Model |
 | Jenis | Artificial Intelligence Model: model bahasa decoder-only (transformer) yang dilatih dari nol |
-| Spesialisasi | Software engineering dan programming |
+| Spesialisasi | Software Engineering, Programming, dan Computer Engineering |
 | Bahasa manusia | Indonesia dan Inggris |
-| Bahasa pemrograman | Python (fokus utama), JavaScript, TypeScript, Java, C, C++, C#, Go, Rust, PHP, Kotlin, Shell, SQL |
+| Bahasa pemrograman | Python (fokus utama), JavaScript, TypeScript, Java, C, C++, C#, Go, Rust, PHP, Kotlin, Shell, SQL; kemudian Verilog/VHDL, HCL, YAML |
+| Keluarga model | **Lauca Base** (pretraining), **Lauca Instruct** (instruksi), **Lauca Agent** (model + kemampuan alat) |
 | Pengembang | aryasep-a |
 | Lisensi | Kode: MIT. Bobot model: Apache-2.0 |
 | Status | v0.3.0.dev0, pipeline siap, pretraining belum dimulai |
+| Slogan | "Engineering intelligence, built from first principles." / "Kecerdasan engineering, dibangun dari dasar." |
 
-**Lauca adalah model, bukan produk.** Lauca bukan aplikasi chat, bukan wrapper API AI pihak
-ketiga, dan bukan fine-tune dari model orang lain. Semua kemampuan Lauca harus berasal dari
-bobot yang dilatih di repo ini. Aplikasi, editor plugin, atau agen yang memakai Lauca adalah
-lapisan di atasnya, bukan identitas Lauca.
+**Lauca adalah model, bukan produk.** Lauca bukan aplikasi chat, bukan kumpulan script atau
+automasi, bukan wrapper API AI pihak ketiga, dan bukan fine-tune dari model orang lain. Semua
+kemampuan Lauca harus berasal dari bobot yang dilatih di repo ini. Agent, plugin editor, atau
+aplikasi yang memakai Lauca adalah lapisan di atasnya.
 
-Perilaku yang diharapkan dari Lauca:
+Karakter Lauca sebagai engineer:
 
-- Menjawab dengan bahasa yang dipakai pengguna (Indonesia atau Inggris); kode, nama fungsi,
-  dan pesan error tetap apa adanya.
-- Menunjukkan langkah penalaran untuk masalah yang tidak sepele.
-- Jujur saat tidak yakin, dan menyarankan cara memverifikasi (test, menjalankan kode).
-- Menolak membantu tindakan yang merugikan orang lain (malware, akses tanpa izin), tetapi tetap
-  membantu topik keamanan defensif.
+- **Teliti**: membaca konteks dulu (kode, log, konfigurasi) sebelum menyimpulkan.
+- **Berpikir sistem**: melihat hubungan antara kode, database, jaringan, server, cloud, dan hardware.
+- **Berbasis bukti**: menyarankan cara memverifikasi (test, benchmark, log, profiling), bukan sekadar menebak.
+- **Jujur**: menyebut asumsi dan ketidakpastian; tidak mengarang API atau angka.
+- **Dwibahasa**: menjawab dalam bahasa pengguna; kode, nama fungsi, perintah, dan pesan error tetap apa adanya.
+- **Bertanggung jawab**: menolak membantu tindakan yang merugikan (malware, akses tanpa izin), tetapi
+  tetap membantu keamanan defensif, audit, dan hardening.
 
 ## 2. Visi
 
-Lauca menjadi model AI independen yang memahami, menalar, dan menyelesaikan masalah
-pemrograman serta software engineering, dibangun sepenuhnya dari nol, terbuka, dan bisa
-dipelajari oleh siapa pun, dengan dukungan kelas satu untuk pengembang berbahasa Indonesia.
+Membangun Lauca sebagai **General-Purpose Engineering Intelligence Model**: AI model independen
+yang dibangun dari nol, terbuka, dan memiliki spesialisasi mendalam di berbagai disiplin software,
+computing, dan technology engineering, yang mampu memahami, merancang, membangun, menguji,
+mengaudit, mengoptimalkan, dan merawat sistem teknologi secara menyeluruh, dengan dukungan kelas
+satu untuk engineer berbahasa Indonesia.
 
 ## 3. Misi
 
-1. **Membangun setiap lapisan sendiri**: neural network dan backpropagation, arsitektur,
-   tokenizer, rekayasa dataset, pretraining, instruction tuning, dan evaluasi.
-2. **Mengukur, bukan menebak**: setiap perubahan dibuktikan dengan angka evaluasi yang bisa
-   diulang (bits-per-byte, pass@k berbasis eksekusi unit test, golden set).
-3. **Bertahap dari fondasi**: kemampuan baru hanya ditambahkan setelah fondasi di bawahnya lolos
-   gerbang evaluasi.
-4. **Belajar dari kebenaran program**: memakai eksekusi kode dan unit test sebagai sinyal belajar,
-   supaya Lauca bisa memperbaiki dirinya tanpa meminjam kecerdasan model lain.
-5. **Terbuka dan bisa direproduksi**: config, data card, log training, dan bobot dirilis publik.
-6. **Melayani pengembang Indonesia**: instruksi, penjelasan, dan benchmark berbahasa Indonesia.
+1. **Membangun setiap lapisan sendiri**: neural network dan backpropagation, arsitektur, tokenizer,
+   rekayasa dataset, pretraining, instruction tuning, dan evaluasi.
+2. **Satu model, banyak disiplin**: semua kemampuan engineering tumbuh di dalam satu model inti,
+   bukan dipecah menjadi script atau aturan terpisah.
+3. **Memahami lintas lapisan**: melatih Lauca pada data yang menghubungkan software, hardware,
+   database, jaringan, server, cloud, dan infrastruktur.
+4. **Mengukur, bukan menebak**: setiap perubahan dibuktikan dengan evaluasi yang bisa diulang
+   (bits-per-byte per sumber, pass@k berbasis eksekusi, pengetahuan per bidang, golden set).
+5. **Belajar dari kebenaran yang bisa diverifikasi**: eksekusi kode, query, perintah, dan simulasi
+   dipakai sebagai sinyal belajar, supaya Lauca memperbaiki dirinya tanpa meminjam kecerdasan model lain.
+6. **Bertahap dari fondasi**: kemampuan baru, termasuk agent, hanya ditambahkan setelah fondasi di
+   bawahnya lolos gerbang evaluasi.
+7. **Terbuka dan bisa direproduksi**: config, data card, log training, dan bobot dirilis publik.
+8. **Melayani engineer Indonesia**: instruksi, penjelasan, dan benchmark berbahasa Indonesia.
 
 ## 4. Prinsip yang tidak bisa ditawar
 
@@ -56,7 +68,8 @@ dipelajari oleh siapa pun, dengan dukungan kelas satu untuk pengembang berbahasa
    buatan GPT/Claude/Qwen/dll. termasuk distilasi, jadi tidak dipakai.
 2. **Yang boleh dipakai sebagai data:** teks dan kode buatan manusia dengan lisensi jelas; data
    yang diturunkan dari *eksekusi program* (input/output hasil menjalankan kode); dan data yang
-   dihasilkan **Lauca sendiri** lalu diverifikasi oleh unit test.
+   dihasilkan **Lauca sendiri** lalu diverifikasi oleh unit test, interpreter, database, shell,
+   atau simulator.
 3. **Library matematika boleh, model tidak.** PyTorch dan `tokenizers` dipakai sebagai alat hitung
    (perkalian matriks di GPU, BPE cepat), setara kalkulator. Untuk membuktikan bahwa tidak ada
    "kotak hitam", `src/lauca/scratch/` berisi autograd NumPy yang ditulis dari nol dan diuji
@@ -65,22 +78,84 @@ dipelajari oleh siapa pun, dengan dukungan kelas satu untuk pengembang berbahasa
    model yang lebih besar.
 5. **Benchmark tidak boleh bocor.** Data latih didekontaminasi terhadap soal evaluasi.
 6. **Jujur soal skala.** Target ditulis berdasarkan referensi publik, bukan harapan.
+7. **Fondasi sebelum fitur.** Kemampuan agent tidak boleh mengorbankan kualitas model inti:
+   setiap tahap agent wajib lolos gerbang yang sama (kode, pengetahuan, bahasa) dengan model sebelumnya.
 
-## 5. Kemampuan target dan cara mengukurnya
 
-| Kemampuan | Dibentuk oleh | Diukur dengan | Mulai fase |
+## 5. Sepuluh kemampuan inti
+
+Semua kemampuan di bawah adalah perilaku **satu model yang sama**. Yang berbeda hanya data yang
+membentuknya dan cara mengukurnya.
+
+| Kemampuan | Arti bagi Lauca | Dibentuk oleh | Diukur dengan | Fase |
+|---|---|---|---|---|
+| Coding | Memahami dan menghasilkan kode di banyak bahasa | Pretraining kode 45%, FIM | HumanEval, MBPP, MultiPL-E, bpb `py`/`code` | F3 |
+| Debugging | Membaca error, menemukan akar masalah, memperbaiki | Commit (pesan + perubahan), issue, tanya-jawab teknik, SFT bug-fix | golden `debugging`, soal perbaikan bug berbasis test | F4-F5 |
+| Building | Membangun aplikasi, sistem, dan platform utuh | Kode tingkat repo, `<\|file_sep\|>`, konteks panjang | CrossCodeEval, SWE-bench Lite, tugas agent | F6-F8 |
+| Evaluating | Menilai kualitas, performa, efisiensi, ketepatan sistem | Code review, tanya-jawab performa, SFT evaluasi | golden `evaluasi`, `code_review` | F4 |
+| Auditing | Audit kode, arsitektur, keamanan, konfigurasi | security/serverfault/codereview Stack Exchange, SFT audit | golden `audit_keamanan`, MMLU computer_security | F4-F5 |
+| Testing | Merancang test dan membaca hasilnya | Kode test di korpus, SFT unit test, data eksekusi | golden `unit_test`, test buatan model yang lolos/menangkap bug | F4-F5 |
+| Designing | Merancang arsitektur software, sistem, database, API, infrastruktur | softwareengineering/dba/networkengineering SE, SFT desain | golden `desain_sistem`, `desain_api`, `database` (rubrik) | F4-F6 |
+| Optimizing | Meningkatkan performa, efisiensi, skalabilitas | Tanya-jawab performa, commit optimasi, data eksekusi (waktu jalan) | golden `optimasi`, benchmark kecepatan kode buatan sendiri | F5 |
+| Analyzing | Menganalisis masalah teknis, kebutuhan, dan sistem | Semua sumber + format `<\|think\|>` | golden `analisis`, `penalaran`, CRUXEval | F4-F5 |
+| Maintaining | Memahami dan mengembangkan sistem yang sudah berjalan | Commit, issue, refactor, kode tingkat repo | golden `maintenance`, `refactor`, SWE-bench | F4-F8 |
+
+## 6. Cakupan pengetahuan: 12 bidang
+
+Kedalaman tiap bidang tumbuh bersama ukuran model. Di 100M, fokusnya adalah kosakata, konsep
+dasar, dan pola kode yang benar; penalaran desain yang dalam baru realistis di 300M-1B.
+
+| # | Bidang | Sumber data utama (pretraining) | Evaluasi |
 |---|---|---|---|
-| Memahami & menghasilkan kode multibahasa | Pretraining 50% kode (13 bahasa) | bpb per sumber, HumanEval, MBPP, MultiPL-E | 3 |
-| Melengkapi kode di tengah file (autocomplete) | FIM 50% dokumen kode | HumanEval infilling | 3 |
-| Memahami instruksi Indonesia & Inggris | 20% teks Indonesia, 30% Inggris, SFT dwibahasa | golden set (`indonesian_rate`, `format_rate`), HumanEval-ID | 4 |
-| Menganalisis kode & menemukan bug | Commit (diff + pesan), issue, SFT debugging | golden `debugging`, kategori bug-fix | 4 |
-| Debugging, refactoring, code review, unit test | SFT dari commit & tugas buatan manusia | golden set per kategori, eksekusi test | 4 |
-| Memahami konteks antarfile | Token `<\|repo_name\|>` `<\|file_sep\|>`, pretraining tingkat repo | CrossCodeEval, golden `multi_file` | 6 |
-| Penalaran bertahap | Format `<\|think\|>`, data eksekusi (prediksi output) | CRUXEval, golden `penalaran` | 4-5 |
-| Tugas software engineering kompleks | Skala model + konteks panjang + agen | SWE-bench Lite | 6-7 |
-| Interaksi terminal & file system | Token `<\|tool_call\|>` `<\|tool_result\|>` + sandbox | tugas agen buatan sendiri | 7 |
+| 1 | Programming Languages & Software Development | StarCoderData 13 bahasa, python-edu, commit | HumanEval, MBPP, MultiPL-E |
+| 2 | Algorithms, Data Structures, Computer Science | python-edu, cs/cstheory SE, FineWeb-Edu | MMLU college/high_school_computer_science, CRUXEval |
+| 3 | Database Engineering & Data Management | SQL StarCoderData, dba SE, Stack Overflow | golden `database`; nanti soal SQL dieksekusi di SQLite |
+| 4 | Backend, Frontend, Full-Stack | JS/TS/PHP/Java/Go, Stack Overflow, webmasters SE | MultiPL-E, golden `desain_api` |
+| 5 | API, Networking, Distributed Systems | networkengineering SE, serverfault, Go/Java | golden `jaringan`, `analisis` |
+| 6 | Cloud Computing & Cloud Infrastructure | devops SE, serverfault, Shell, konfigurasi di repo | golden `cloud` |
+| 7 | Server Engineering, Linux, System Administration | unix, askubuntu, serverfault, superuser SE, Shell | golden `linux`; nanti perintah shell dieksekusi di sandbox |
+| 8 | DevOps, CI/CD, Deployment | devops SE, Dockerfile/YAML di repo, commit | golden `devops` |
+| 9 | Cybersecurity & Application Security | security, crypto, reverseengineering SE | MMLU computer_security, golden `audit_keamanan`, `keamanan` |
+| 10 | Machine Learning, Deep Learning, AI | ai, datascience, stats SE, notebook Jupyter, FineWeb-Edu | MMLU machine_learning, golden `machine_learning` |
+| 11 | Computer Architecture & Hardware Engineering | electronics, arduino, raspberrypi, retrocomputing, hardwarerecs SE, kode C | MMLU electrical_engineering, golden `arsitektur_komputer` |
+| 12 | System Design & disiplin Computer Engineering lain | softwareengineering, engineering SE, FineWeb-Edu | golden `desain_sistem`, `evaluasi` (rubrik) |
 
-## 6. Realita komputasi (anggaran Rp0)
+Sumber tanya-jawab teknik adalah 36 situs Stack Exchange plus Stack Overflow dari
+[Common Pile v0.1](https://arxiv.org/abs/2506.05209) (berlisensi CC BY-SA), dipilih per situs di
+`src/lauca/data/sources.py` (`TECH_SITES`).
+
+## 7. Pemahaman lintas bidang
+
+Lintas bidang tidak muncul dari menumpuk 12 dataset terpisah. Strateginya:
+
+1. **Data yang memang lintas lapisan.** Tanya-jawab serverfault/devops/dba biasanya memuat kode,
+   konfigurasi, log, dan penjelasan jaringan dalam satu dokumen. Commit menghubungkan pesan
+   manusia dengan perubahan kode. Notebook menghubungkan data, kode, dan penjelasan.
+2. **Dilatih bersama sejak pretraining.** Semua bidang ada di satu campuran data, jadi representasi
+   internal model berbagi konsep (misalnya "latency" di kode, jaringan, dan hardware).
+3. **Instruksi yang memaksa berpikir sistem.** Golden set dan data SFT memuat soal yang melewati
+   batas bidang: query lambat (kode + index + disk), timeout pembayaran (aplikasi + jaringan +
+   database), array berurutan vs acak (kode + cache CPU).
+4. **Diukur per bidang dan lintas bidang.** Golden set punya field `domain`; evaluasi pengetahuan
+   dilaporkan per subjek. Nanti ditambah Lauca-EngBench-ID (lihat bagian 11).
+
+## 8. Dari model ke agent
+
+Target jangka panjang Lauca adalah **AI agent model**: model yang bisa menjalankan perintah
+terminal, mengelola file, menjalankan test, dan berinteraksi dengan development tools untuk
+menyelesaikan tugas multi-langkah. Prinsipnya:
+
+- **Agent = model inti + kemampuan memakai alat yang dilatih ke dalam bobot.** Perencanaan,
+  pemilihan alat, membaca hasil, dan memperbaiki langkah tetap keputusan model, bukan aturan.
+- **Token sudah disiapkan sejak sekarang**: `<|tool_call|>`, `<|tool_result|>`, `<|think|>`.
+- **Dimulai setelah fondasi kuat** (F8, setelah Lauca 300M lolos gerbang kode dan pengetahuan).
+- **Trajektori agent dibuat oleh Lauca sendiri** di sandbox, lalu hanya yang lolos test dipakai
+  untuk latihan, mengikuti pola lingkungan terverifikasi seperti
+  [SWE-Gym](https://arxiv.org/abs/2412.21139). Trajektori dari model lain tidak dipakai.
+
+Rincian format, lingkungan, data, dan evaluasi agent ada di [agent.md](agent.md).
+
+## 9. Realita komputasi (anggaran Rp0)
 
 Sumber komputasi: Kaggle 2x T4 gratis (~30 jam GPU/minggu), GitHub Actions untuk otomasi,
 Hugging Face untuk menyimpan data, checkpoint, dan rilis.
@@ -97,7 +172,7 @@ Angka CodeParrot dan Codex dari [README CodeParrot](https://github.com/huggingfa
 SmolLM2 dari [paper SmolLM2](https://arxiv.org/abs/2502.02737).
 
 Artinya: Lauca-100M akan bisa melengkapi pola kode umum, menulis fungsi pendek, dan menjelaskan
-kode sederhana. Debugging lintas file dan tugas kompleks butuh model jauh lebih besar dan
+kode sederhana, serta mengenali konsep dasar di 12 bidang. Debugging lintas file dan tugas kompleks butuh model jauh lebih besar dan
 komputasi lebih banyak. Karena itu Lauca dibangun sebagai **tangga model**:
 
 | Tahap | Model | Tujuan | Komputasi |
@@ -105,49 +180,52 @@ komputasi lebih banyak. Karena itu Lauca dibangun sebagai **tangga model**:
 | Ablasi | Lauca-20M | Menguji resep data/tokenizer dengan murah | 1 sesi Kaggle per eksperimen |
 | Fondasi | Lauca-100M | Model rilis pertama: base + instruct | ~4-8 minggu Kaggle |
 | Skala 1 | Lauca-300M | Konteks 4-8k, antarfile | Kaggle berbulan-bulan atau hibah TPU |
-| Skala 2 | Lauca-1B | Tugas SE kompleks | Hibah komputasi riset |
+| Skala 2 | Lauca-1B | Tugas engineering kompleks, 12 bidang lebih dalam | Hibah komputasi riset |
+| Agent | Lauca Agent (300M/1B) | Terminal, file, test, dev tools | Sandbox CPU + GPU hibah |
 
 Jalur hibah yang realistis: [TPU Research Cloud](https://sites.research.google/trc/about/) dari
 Google memberi akses Cloud TPU gratis untuk peneliti yang mau membagikan hasil risetnya secara
 terbuka. Rilis Lauca-100M yang terdokumentasi rapi adalah portofolio untuk mendaftar.
 
-## 7. Strategi teknis
+## 10. Strategi teknis
 
-### 7.1 Fondasi dari nol
+### 10.1 Fondasi dari nol
 
 `src/lauca/scratch/` berisi autograd NumPy (Tensor, aturan rantai per operasi, urutan topologis),
 transformer mini (attention kausal, SwiGLU, RMSNorm), dan optimizer Adam manual. Test
 membandingkan loss dan gradiennya dengan PyTorch untuk blok transformer yang sama (selisih <
 1e-9). Model produksi (`src/lauca/model/`) memakai struktur yang sama, dijalankan PyTorch di GPU.
 
-### 7.2 Arsitektur
+### 10.2 Arsitektur
 
 Decoder-only gaya Llama yang ditulis sendiri: RMSNorm pre-norm, RoPE, SwiGLU, Grouped-Query
 Attention, embedding di-tie. Nama modul kompatibel `LlamaForCausalLM`, jadi bobot Lauca bisa
 dijalankan di transformers, llama.cpp, dan Ollama tanpa kode khusus. Konteks 2048 token
 (kode butuh konteks lebih panjang dari prosa). Detail: [architecture.md](architecture.md).
 
-### 7.3 Tokenizer
+### 10.3 Tokenizer
 
-BPE byte-level 32.000 token, dilatih dari 500 ribu dokumen campuran: ~45% kode, ~25% Inggris,
-~30% Indonesia. Indentasi dipertahankan saat normalisasi supaya BPE belajar token spasi/tab.
+BPE byte-level 32.000 token, dilatih dari 500 ribu dokumen campuran: ~45% kode, ~10% tanya-jawab
+teknik, ~17% Inggris, ~28% Indonesia. Indentasi dipertahankan saat normalisasi supaya BPE belajar token spasi/tab.
 24 token spesial dipesan sejak awal (chat, FIM, antarfile, penalaran, alat, cadangan) karena
 tokenizer **tidak bisa diganti** setelah pretraining dimulai tanpa mengulang dari nol.
 
-### 7.4 Rekayasa dataset pretraining
+### 10.4 Rekayasa dataset pretraining
 
 | Sumber (`mix`) | Porsi | Isi | Lisensi |
 |---|---|---|---|
-| `py` | 20% | [starcoderdata-python-edu](https://huggingface.co/datasets/jon-tow/starcoderdata-python-edu), skor edukatif >= 3 | CC-BY-4.0 |
-| `code` | 22% | [StarCoderData](https://huggingface.co/datasets/bigcode/starcoderdata): 12 bahasa lain | Terms of Use The Stack (gated) |
-| `git` | 8% | StarCoderData: commit (diff + pesan), issue GitHub, notebook Jupyter | sama |
-| `en` | 30% | FineWeb-Edu dari [SmolLM-Corpus](https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus) | ODC-By 1.0 |
-| `id` | 20% | FineWeb-2 `ind_Latn` + Wikipedia Indonesia | ODC-By 1.0 / CC BY-SA 4.0 |
+| `py` | 18% | [starcoderdata-python-edu](https://huggingface.co/datasets/jon-tow/starcoderdata-python-edu), skor edukatif >= 3 | CC-BY-4.0 |
+| `code` | 20% | [StarCoderData](https://huggingface.co/datasets/bigcode/starcoderdata): 12 bahasa lain | Terms of Use The Stack (gated) |
+| `git` | 7% | StarCoderData: commit (diff + pesan), issue GitHub, notebook Jupyter | sama |
+| `tech` | 15% | [Common Pile Stack Exchange](https://huggingface.co/datasets/common-pile/stackexchange_filtered): 36 situs teknik + Stack Overflow | CC BY-SA |
+| `en` | 25% | FineWeb-Edu dari [SmolLM-Corpus](https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus) | ODC-By 1.0 |
+| `id` | 15% | FineWeb-2 `ind_Latn` + Wikipedia Indonesia | ODC-By 1.0 / CC BY-SA 4.0 |
 
 Kenapa campuran ini, bukan "bahasa dulu baru kode": kode dan teks dilatih bersama sejak awal
-seperti StarCoder dan SmolLM2; tokenizer harus melihat kode sejak hari pertama; teks Inggris
-edukatif membawa sebagian besar pengetahuan teknik dan sains; teks Indonesia menjaga kemampuan
-memahami instruksi Indonesia.
+seperti StarCoder dan SmolLM2; tokenizer harus melihat kode sejak hari pertama; tanya-jawab
+teknik membawa pengetahuan 12 bidang (server, database, jaringan, keamanan, hardware, ML) dalam
+bentuk masalah nyata + solusinya; teks Inggris edukatif membawa dasar sains dan matematika; teks
+Indonesia menjaga kemampuan memahami instruksi Indonesia.
 
 Pipeline (`src/lauca/data/`):
 
@@ -156,14 +234,17 @@ Pipeline (`src/lauca/data/`):
    karakter, rata-rata > 100), file hasil generator ("DO NOT EDIT"), file > 200 KB, dan file
    yang hampir tanpa huruf.
 3. **PII** untuk teks (NIK, telepon, email); StarCoderData sudah diredaksi penyusunnya.
-4. **Dedup exact** per bagian, dan **dekontaminasi** 13-gram terhadap HumanEval & MBPP.
+4. **Dedup exact** per bagian, dan **dekontaminasi** 13-gram terhadap HumanEval, MBPP, dan soal
+   MMLU bidang teknik.
+   Tanya-jawab teknik diproses dengan mode `mixed`: PII dibuang, tetapi indentasi kode di dalam
+   jawaban dipertahankan.
 5. **Metadata** (50% file kode): `<|repo_name|>repo<|file_sep|>path` di depan isi file.
 6. **FIM** (50% file kode): format PSM/SPM tingkat karakter mengikuti
    [Bavarian dkk., 2022](https://arxiv.org/abs/2207.14255), yang menunjukkan FIM tidak merusak
    kemampuan menulis kiri-ke-kanan.
 7. **Token spesial tidak bisa disuntik** lewat data: string seperti `<|eos|>` di dalam file dihapus.
 
-### 7.5 Pretraining
+### 10.5 Pretraining
 
 | Tahap | Isi | Status |
 |---|---|---|
@@ -172,9 +253,9 @@ Pipeline (`src/lauca/data/`):
 | P3 (tingkat repo) | File dari repo yang sama disambung dengan `<\|file_sep\|>`, konteks 4-8k | Lauca-300M |
 
 Training berjalan otomatis 2x seminggu di Kaggle, melanjutkan checkpoint, dengan eval bpb per
-sumber dan HumanEval/MBPP setiap akhir sesi.
+sumber, HumanEval/MBPP, dan MMLU bidang teknik setiap akhir sesi.
 
-### 7.6 Instruction tuning (SFT)
+### 10.6 Instruction tuning (SFT)
 
 Format chat Lauca: `<|system|>`, `<|user|>`, `<|assistant|>`, `<|end|>`; pesan asisten boleh
 punya field `reasoning` yang ditulis di antara `<|think|>` dan `<|/think|>`. Loss hanya dihitung
@@ -191,9 +272,9 @@ Data SFT mengikuti prinsip no-distillation:
 | Buatan sendiri | 300-1000 contoh Indonesia: jelaskan kode, debugging, review, unit test | CC-BY-4.0 |
 
 Data instruksi Indonesia untuk kode memang langka. Karena itu contoh buatan sendiri adalah
-investasi terpenting di fase 4, dan bisa diperbanyak lewat fase 5.
+investasi terpenting di F4, dan bisa diperbanyak lewat F5.
 
-### 7.7 Belajar dari eksekusi (pembelajaran otomatis yang sah)
+### 10.7 Belajar dari eksekusi dan verifikasi (pembelajaran otomatis yang sah)
 
 Ini cara Lauca memperbaiki dirinya tanpa model lain, mengikuti ide
 [STaR](https://arxiv.org/abs/2203.14465) dan [SelfCodeAlign](https://arxiv.org/abs/2410.24198):
@@ -207,75 +288,105 @@ Variasi kedua: **data eksekusi**. Fungsi dari korpus dijalankan dengan input aca
 soal "prediksi output" seperti [CRUXEval](https://arxiv.org/abs/2401.03065). Jawabannya berasal
 dari interpreter Python, bukan dari model lain, jadi melatih pemahaman logika program secara jujur.
 
-### 7.8 Evaluasi
+Pola yang sama diperluas ke bidang lain dengan **verifier per bidang**, semuanya gratis dan
+berjalan di sandbox:
+
+| Bidang | Verifier | Contoh soal |
+|---|---|---|
+| Python / algoritma | interpreter + unit test | fungsi, perbaikan bug, optimasi (diukur waktu jalan) |
+| Database | SQLite / DuckDB | query yang hasilnya harus sama dengan jawaban acuan |
+| Linux / Shell | container sekali pakai | perintah yang harus menghasilkan state file tertentu |
+| DevOps | `docker build`, `actionlint`, `yamllint` | Dockerfile/workflow yang harus valid dan lolos lint |
+| Hardware | Icarus Verilog (simulasi) | modul Verilog yang harus lolos testbench |
+| Keamanan | test exploit di aplikasi uji lokal | perbaikan celah yang harus menutup exploit tanpa merusak test |
+
+### 10.8 Evaluasi
 
 Rincian lengkap di [evaluation.md](evaluation.md). Ringkasnya:
 
-- **bits-per-byte per sumber** (`py`, `code`, `git`, `en`, `id`): kesehatan pretraining.
+- **bits-per-byte per sumber** (`py`, `code`, `git`, `tech`, `en`, `id`): kesehatan pretraining.
 - **HumanEval** ([Chen dkk., 2021](https://arxiv.org/abs/2107.03374)) dan **MBPP**
   ([Austin dkk., 2021](https://arxiv.org/abs/2108.07732)): pass@k berbasis eksekusi unit test.
-- **Golden set SE** (`data/eval/golden.jsonl`, 28 prompt ID/EN): jelaskan kode, tulis kode,
-  debugging, refactor, code review, unit test, konsep, antarfile, penalaran, keamanan.
+- **Pengetahuan lintas bidang** (`lauca eval-mc`): subjek MMLU ([arXiv:2009.03300](https://arxiv.org/abs/2009.03300))
+  computer science, computer security, machine learning, electrical engineering, matematika.
+- **Golden set engineering** (`data/eval/golden.jsonl`, 48 prompt ID/EN, 25 kategori, field `domain`).
 - **Gerbang rilis** (`lauca gate`): bpb tidak boleh naik, pass@1 tidak boleh turun, metrik golden
   tidak boleh turun melewati toleransi.
-- Nanti: MultiPL-E ([arXiv:2208.08227](https://arxiv.org/abs/2208.08227)) untuk banyak bahasa,
-  CRUXEval untuk penalaran eksekusi, CrossCodeEval ([arXiv:2310.11248](https://arxiv.org/abs/2310.11248))
-  untuk antarfile, SWE-bench ([arXiv:2310.06770](https://arxiv.org/abs/2310.06770)) untuk tugas nyata.
+- Nanti: MultiPL-E, CRUXEval, CrossCodeEval, SWE-bench, Lauca-EngBench-ID, dan Terminal-Bench untuk agent.
 
-### 7.9 Interaksi alat (jangka panjang)
+### 10.9 Interaksi alat
 
-Token `<|tool_call|>` dan `<|tool_result|>` sudah dipesan. Setelah Lauca kuat di kode (fase 6),
-ia dilatih memanggil alat (menjalankan perintah terminal, membaca/menulis file, menjalankan test)
-di sandbox. Ini lapisan di atas model inti, bukan identitas utama Lauca.
+Dibahas di bagian 8 dan [agent.md](agent.md).
 
-## 8. Saran yang berbeda dari rencana awal
+## 11. Saran dan rekomendasi
 
-1. **Backpropagation dari nol untuk pemahaman, bukan untuk produksi.** Menulis ulang kernel GPU
-   sendiri akan memakan berbulan-bulan tanpa menambah kecerdasan model. Autograd NumPy di
+Saran yang sudah berlaku sejak v0.3:
+
+1. **Backpropagation dari nol untuk pemahaman, bukan untuk produksi.** Autograd NumPy di
    `lauca.scratch` membuktikan pemahaman dan diuji identik dengan PyTorch; produksi tetap PyTorch.
-2. **Kode dan bahasa dilatih bersamaan**, bukan bahasa dulu. Tokenizer dan representasi model
-   terbentuk di pretraining; menunda kode berarti mengulang dari nol.
+2. **Kode, pengetahuan engineering, dan bahasa dilatih bersamaan**, bukan bergantian.
 3. **Kebijakan no-distillation ditulis eksplisit.** Banyak model kode kecil terlihat pintar karena
    dilatih dari jawaban GPT. Contohnya phi-1 ([arXiv:2306.11644](https://arxiv.org/abs/2306.11644))
-   memakai data sintetis GPT-3.5. Lauca sengaja tidak menempuh jalan itu supaya kecerdasannya
-   benar-benar miliknya, dan menggantinya dengan belajar dari eksekusi (7.7).
-4. **Python dulu untuk sinyal belajar.** Semua bahasa ada di pretraining, tetapi eval eksekusi dan
-   putaran belajar dari eksekusi dimulai di Python, karena test-nya paling mudah dijalankan.
-5. **Bangun HumanEval-ID**: terjemahkan docstring 164 soal HumanEval ke bahasa Indonesia secara
-   manual. Ini benchmark kode berbahasa Indonesia yang bisa jadi kontribusi publik pertama Lauca.
-6. **Ablasi 20M sebelum setiap keputusan besar** (rasio campuran, laju FIM, porsi Indonesia).
-   Satu sesi Kaggle per eksperimen jauh lebih murah dari salah resep di 100M.
-7. **Publikasikan hasil setiap fase** (model card, log, laporan singkat). Ini syarat program hibah
-   komputasi seperti TPU Research Cloud, jalan paling realistis menuju Lauca-1B dengan Rp0.
+   memakai data sintetis GPT-3.5. Lauca menggantinya dengan belajar dari verifikasi (10.7).
+4. **Ablasi 20M sebelum setiap keputusan besar.**
+5. **Publikasikan hasil setiap fase**, syarat program hibah komputasi seperti TPU Research Cloud.
 
-## 9. Risiko dan mitigasi
+Saran baru untuk arah General-Purpose Engineering Intelligence:
+
+6. **Luas mengikuti skala ("depth first, breadth with scale").** Model 100M punya kapasitas
+   terbatas; memaksakan 12 bidang secara merata akan membuat semuanya dangkal. Karena itu kode
+   tetap 45% dan tanya-jawab teknik 15% di 100M, lalu porsi bidang non-kode dinaikkan di 300M-1B
+   setelah ablasi membuktikan tidak menurunkan kemampuan kode.
+7. **Verifier per bidang adalah aset terpenting Lauca.** Model besar bisa meminjam kecerdasan dari
+   model lain; Lauca tidak. Satu-satunya sumber belajar mandiri yang jujur adalah lingkungan yang
+   bisa memeriksa jawaban: interpreter, SQLite, shell sandbox, docker build, simulator Verilog.
+   Setiap verifier baru membuka satu bidang untuk pembelajaran otomatis (bagian 10.7).
+8. **Bangun Lauca-EngBench-ID**: benchmark buatan sendiri, 12 bidang x minimal 20 soal, berbahasa
+   Indonesia, setiap soal punya jawaban yang bisa diverifikasi (dieksekusi atau pilihan ganda).
+   Ditambah HumanEval-ID (terjemahan manual 164 soal HumanEval). Keduanya bisa menjadi kontribusi
+   publik pertama Lauca dan mengukur hal yang tidak diukur benchmark lain.
+9. **Pisahkan nama model dan nama kemampuan.** Lauca Base, Lauca Instruct, dan Lauca Agent adalah
+   tahap dari model yang sama, bukan produk berbeda. Ini menjaga identitas "Lauca adalah model".
+10. **Agent dimulai dari lingkungan kecil yang terverifikasi**, bukan dari repo besar: perbaiki satu
+    fungsi, jalankan test, baca error, ulangi. SWE-bench dan Terminal-Bench menjadi target akhir.
+11. **Domain token untuk bidang tidak perlu.** Model belajar bidang dari isi dokumen; menambah token
+    bidang hanya membuat model bergantung pada label yang tidak ada saat pengguna bertanya.
+
+## 12. Risiko dan mitigasi
 
 | Risiko | Dampak | Mitigasi |
 |---|---|---|
 | Throughput T4 lebih lambat dari perkiraan | Pretraining > 8 minggu | Ukur `tok_s` sesi pertama; turunkan `max_steps` (rasio token/parameter tetap > 20) |
 | Kuota Kaggle berubah / T4x2 dihitung ganda | Jadwal molor | Jadwal `pretrain.yml` diubah ke 1x seminggu; checkpoint aman di HF |
-| Skor HumanEval mendekati 0 di 100M | Motivasi turun | Target realistis ditulis di depan; pantau bpb `py` dan golden; skala lewat hibah |
-| Data instruksi Indonesia kurang | Instruct lemah di bahasa Indonesia | Contoh buatan sendiri + putaran belajar dari eksekusi + HumanEval-ID |
-| Kontaminasi benchmark | Skor menipu | Dekontaminasi 13-gram, eval hanya pada split test |
-| Lisensi data | Rilis bermasalah | Hanya sumber berlisensi jelas; data card mencatat setiap sumber |
-| Kode berbahaya dari model dijalankan | Keamanan | Eksekusi hanya di sandbox sekali pakai (Kaggle/CI) dengan batas waktu & memori |
+| Cakupan 12 bidang terlalu luas untuk 100M | Semua bidang dangkal | Depth first, breadth with scale (saran 6); ukur per bidang |
+| Skor HumanEval / MMLU mendekati acak di 100M | Motivasi turun | Target realistis ditulis di depan; pantau bpb per sumber dan golden; skala lewat hibah |
+| Data instruksi Indonesia kurang | Instruct lemah di bahasa Indonesia | Contoh buatan sendiri + belajar dari verifikasi + HumanEval-ID / EngBench-ID |
+| Kontaminasi benchmark | Skor menipu | Dekontaminasi 13-gram (HumanEval, MBPP, MMLU), eval hanya pada split test |
+| Lisensi data (CC BY-SA, The Stack) | Rilis bermasalah | Hanya sumber berlisensi jelas; data card mencatat atribusi dan share-alike |
+| Agent dikerjakan terlalu dini | Fondasi model dikorbankan | Agent baru di F8, wajib lolos gerbang model inti |
+| Kode atau perintah berbahaya dijalankan | Keamanan | Eksekusi hanya di sandbox sekali pakai dengan batas waktu, memori, dan tanpa jaringan |
 
-## 10. Keputusan yang diuji lewat eksperimen
+## 13. Keputusan yang diuji lewat eksperimen
 
-- Porsi Indonesia 20% vs 10% vs 30% (dampak ke bpb `py` dan `id`).
-- FIM 0,5 vs 0,9 (paper FIM menyarankan laju tinggi tetap aman).
+- Porsi `tech` 10% / 15% / 25% (dampak ke bpb `py`, `tech`, dan MMLU).
+- Porsi Indonesia 10% / 15% / 25%.
+- FIM 0,5 vs 0,9.
 - Vocab 32k vs 49k (efisiensi token kode vs porsi parameter embedding).
 - `rope_theta` lebih besar untuk persiapan konteks 8k.
-- Annealing dengan data edukatif di 10% akhir training.
+- Annealing dengan data edukatif dan tanya-jawab berskor tinggi di 10% akhir training.
 
 ## Referensi utama
 
 - StarCoder: [arXiv:2305.06161](https://arxiv.org/abs/2305.06161); StarCoder2 & The Stack v2: [arXiv:2402.19173](https://arxiv.org/abs/2402.19173)
+- Common Pile v0.1: [arXiv:2506.05209](https://arxiv.org/abs/2506.05209)
 - FIM: [arXiv:2207.14255](https://arxiv.org/abs/2207.14255)
 - Chinchilla (compute-optimal): [arXiv:2203.15556](https://arxiv.org/abs/2203.15556)
 - Codex / HumanEval: [arXiv:2107.03374](https://arxiv.org/abs/2107.03374); MBPP: [arXiv:2108.07732](https://arxiv.org/abs/2108.07732)
+- MMLU: [arXiv:2009.03300](https://arxiv.org/abs/2009.03300)
 - OctoPack / CommitPackFT: [arXiv:2308.07124](https://arxiv.org/abs/2308.07124)
 - STaR: [arXiv:2203.14465](https://arxiv.org/abs/2203.14465); SelfCodeAlign: [arXiv:2410.24198](https://arxiv.org/abs/2410.24198)
 - CRUXEval: [arXiv:2401.03065](https://arxiv.org/abs/2401.03065); MultiPL-E: [arXiv:2208.08227](https://arxiv.org/abs/2208.08227)
 - CrossCodeEval: [arXiv:2310.11248](https://arxiv.org/abs/2310.11248); SWE-bench: [arXiv:2310.06770](https://arxiv.org/abs/2310.06770)
+- SWE-Gym: [arXiv:2412.21139](https://arxiv.org/abs/2412.21139); Terminal-Bench: [arXiv:2601.11868](https://arxiv.org/abs/2601.11868)
+- ReAct: [arXiv:2210.03629](https://arxiv.org/abs/2210.03629)
 - SmolLM2: [arXiv:2502.02737](https://arxiv.org/abs/2502.02737)

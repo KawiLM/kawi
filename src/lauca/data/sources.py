@@ -2,13 +2,15 @@
 
 Setiap *bagian* (part) diproses dalam satu sesi Kaggle CPU dan menghasilkan shard
 `train_<part>_NNNN.bin`. Awalan part sebelum "-" adalah nama sumber yang dipakai `train.mix`
-di config (py, code, git, en, id).
+di config (py, code, git, tech, en, id).
 
 Semua dataset di bawah dibaca langsung dari Hugging Face secara streaming. Lisensi & syarat:
 - bigcode/starcoderdata: gated, wajib klik "agree" pada Terms of Use The Stack (sekali saja).
 - jon-tow/starcoderdata-python-edu: CC-BY-4.0 (turunan starcoderdata, diberi skor edukatif).
 - HuggingFaceTB/smollm-corpus (fineweb-edu-dedup): ODC-By 1.0.
 - HuggingFaceFW/fineweb-2 (ind_Latn): ODC-By 1.0.  wikimedia/wikipedia (20231101.id): CC BY-SA 4.0.
+- common-pile/stackexchange_filtered: CC BY-SA (atribusi + share-alike; URL tiap dokumen ada di
+  metadata). Dipakai hanya situs teknik (lihat TECH_SITES).
 """
 
 from __future__ import annotations
@@ -25,6 +27,19 @@ PY_EDU = "jon-tow/starcoderdata-python-edu"
 FW_EDU = "HuggingFaceTB/smollm-corpus"
 FW2 = "HuggingFaceFW/fineweb-2"
 WIKI = "wikimedia/wikipedia"
+SE = "common-pile/stackexchange_filtered"
+
+# Situs Stack Exchange yang mencakup 12 bidang Lauca (software, CS, database, jaringan, server/Linux,
+# DevOps/cloud, keamanan, ML, hardware/elektronika, arsitektur sistem). Situs meta tidak dipakai.
+TECH_SITES = frozenset(
+    [f"{s}.stackexchange.com" for s in (
+        "ai", "arduino", "codereview", "computergraphics", "crypto", "cs", "cseducators",
+        "cstheory", "datascience", "dba", "devops", "dsp", "electronics", "emacs", "engineering", "gamedev",
+        "hardwarerecs", "iot", "networkengineering", "opensource", "quantumcomputing", "raspberrypi",
+        "retrocomputing", "reverseengineering", "robotics", "security", "softwareengineering", "softwarerecs",
+        "sqa", "stats", "unix", "vi", "webmasters",
+    )] + ["askubuntu.com", "serverfault.com", "superuser.com"]
+)
 
 # 12 bahasa selain Python, dipilih karena dominan di industri & dokumentasi Indonesia
 CODE_LANGS = ["javascript", "typescript", "java", "c", "cpp", "c-sharp", "go", "rust", "php", "kotlin",
@@ -36,6 +51,8 @@ class Source:
     repo: str
     files: list[str]
     min_score: int | None = None  # filter `int_score` (python-edu)
+    sites: frozenset[str] | None = None  # filter `metadata.site` (Stack Exchange)
+    reader: str = "datasets"  # datasets | jsonl (file .json.gz dibaca langsung, skema bebas)
 
 
 @dataclass
@@ -78,6 +95,16 @@ PARTS: dict[str, Part] = {
     # --- commit, issue, notebook (mix 8%): bahan belajar review, debugging, dan penjelasan ---
     "git-p00": Part("code", [_scd("git-commits-cleaned", 0), _scd("github-issues-filtered-structured", 0),
                              _scd("jupyter-scripts-dedup-filtered", 0)], max_tokens=600_000_000),
+    # --- tanya-jawab teknik (mix 15%): server, Linux, database, jaringan, keamanan, elektronika, ML ---
+    # File diurutkan per situs (alfabetis): 0-10 & 42-43 berisi situs teknik selain Stack Overflow,
+    # 11-41 berisi Stack Overflow. Pemetaan file -> situs diperiksa 2026-12-02.
+    "tech-p00": Part("mixed", [Source(SE, [f"stackexchange-dolma-{i:04d}.json.gz"
+                                           for i in (*range(0, 5), *range(7, 11), 42, 43)],
+                                      sites=TECH_SITES, reader="jsonl")],
+                     max_tokens=1_000_000_000, notes="situs teknik Stack Exchange"),
+    "tech-p01": Part("mixed", [Source(SE, [f"stackexchange-dolma-{i:04d}.json.gz" for i in range(11, 21)],
+                                      sites=frozenset(["stackoverflow.com"]), reader="jsonl")],
+                     max_tokens=1_000_000_000, notes="Stack Overflow (bahasa Inggris)"),
 }
 
 
@@ -94,12 +121,40 @@ def _record(r: dict) -> dict | None:
     return {"text": text, "repo": r.get("max_stars_repo_name"), "path": r.get("max_stars_repo_path")}
 
 
-def stream_source(src: Source) -> Iterator[dict]:
-    from datasets import load_dataset
+def _iter_jsonl(repo: str, files: list[str]) -> Iterator[dict]:
+    """Baca file .json/.json.gz dari repo dataset HF baris per baris (tanpa inferensi skema)."""
+    import gzip
+    import json
 
-    ds = load_dataset(src.repo, data_files=src.files, split="train", streaming=True)
-    for r in ds:
-        if src.min_score is not None and (r.get("int_score") or 0) < src.min_score:
+    from huggingface_hub import HfFileSystem
+
+    fs = HfFileSystem()
+    for f in files:
+        for path in sorted(fs.glob(f"datasets/{repo}/{f}")):
+            with fs.open(path, "rb") as raw:
+                fh = gzip.open(raw, "rt", encoding="utf-8") if path.endswith(".gz") else raw
+                for line in fh:
+                    if line.strip():
+                        yield json.loads(line)
+
+
+def keep(r: dict, src: Source) -> bool:
+    if src.min_score is not None and (r.get("int_score") or 0) < src.min_score:
+        return False
+    if src.sites is not None and ((r.get("metadata") or {}).get("site") not in src.sites):
+        return False
+    return True
+
+
+def stream_source(src: Source) -> Iterator[dict]:
+    if src.reader == "jsonl":
+        rows = _iter_jsonl(src.repo, src.files)
+    else:
+        from datasets import load_dataset
+
+        rows = load_dataset(src.repo, data_files=src.files, split="train", streaming=True)
+    for r in rows:
+        if not keep(r, src):
             continue
         rec = _record(r)
         if rec:
@@ -125,7 +180,7 @@ def stream_part(name: str) -> Iterator[dict]:
 
 
 def tokenizer_sample(n_docs: int = 500_000, max_chars: int = 10_000, seed: int = 0) -> Iterator[str]:
-    """Sampel untuk melatih tokenizer: ~45% kode, ~25% Inggris, ~30% Indonesia.
+    """Sampel untuk melatih tokenizer: ~45% kode, ~10% tanya-jawab teknik, ~17% Inggris, ~28% Indonesia.
 
     Porsi Indonesia sengaja di atas porsinya di pretraining (20%) supaya kata Indonesia tetap
     mendapat token utuh dan tidak terpecah jadi banyak potongan.
@@ -134,8 +189,9 @@ def tokenizer_sample(n_docs: int = 500_000, max_chars: int = 10_000, seed: int =
 
     groups = {
         "code": ([PARTS["py-p00"].sources[0], *PARTS["code-p00"].sources, PARTS["git-p00"].sources[0]], 0.45),
-        "en": (PARTS["en-p00"].sources, 0.25),
-        "id": (PARTS["id-p00"].sources, 0.30),
+        "tech": (PARTS["tech-p00"].sources, 0.10),
+        "en": (PARTS["en-p00"].sources, 0.17),
+        "id": (PARTS["id-p00"].sources, 0.28),
     }
     iters, weights = [], []
     for srcs, share in groups.values():

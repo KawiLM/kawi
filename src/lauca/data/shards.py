@@ -36,12 +36,14 @@ def iter_clean_docs(
     Input: string atau dict {"text", "repo"?, "path"?}. Output: dict dengan kunci yang sama.
     `kind="text"`: buang PII + filter bahasa (opsional). `kind="code"`: indentasi dipertahankan,
     filter kualitas kode (lihat `lauca.data.code.code_quality`), tanpa filter bahasa.
+    `kind="mixed"`: prosa + potongan kode (mis. tanya-jawab Stack Exchange): indentasi
+    dipertahankan dan PII dibuang, tanpa filter kualitas kode atau bahasa.
     """
     from lauca.tokenizer import strip_special
 
     from .code import code_quality
 
-    if kind not in ("text", "code"):
+    if kind not in ("text", "code", "mixed"):
         raise ValueError(f"kind tidak dikenal: {kind}")
     seen: set[bytes] = set()
     st = stats if stats is not None else {}
@@ -53,6 +55,8 @@ def iter_clean_docs(
         t = strip_special(d.get("text") or "")
         if kind == "code":
             t = normalize_text(t, code=True)
+        elif kind == "mixed":
+            t = scrub_pii(normalize_text(t, code=True))
         else:
             t = scrub_pii(normalize_text(t))
         if len(t) < min_chars:
@@ -63,7 +67,7 @@ def iter_clean_docs(
             if reason:
                 st[reason] = st.get(reason, 0) + 1
                 continue
-        elif require_indonesian and not is_indonesian(t):
+        elif kind == "text" and require_indonesian and not is_indonesian(t):
             st["lang"] += 1
             continue
         if dedup:

@@ -2,6 +2,7 @@
 # Satu sesi = satu bagian (PART) dari katalog `src/lauca/data/sources.py`:
 #   id-p00..p02  Indonesia      en-p00..p01  Inggris edukatif     py-p00..p01  Python edukatif
 #   code-p00..p01  12 bahasa lain     git-p00  commit + issue + notebook
+#   tech-p00  situs teknik Stack Exchange     tech-p01  Stack Overflow
 # Sesi pertama (bagian apa pun) juga melatih tokenizer bila belum ada di DATA_REPO.
 # Konstanta di bawah ditimpa oleh workflow `prepare-data.yml` lewat sed.
 PART = "py-p00"  # LAUCA_PART
@@ -42,6 +43,7 @@ from lauca.data.code import Decontaminator  # noqa: E402
 from lauca.data.shards import build_shards  # noqa: E402
 from lauca.data.sources import PARTS, stream_part, tokenizer_sample  # noqa: E402
 from lauca.eval.code import load_tasks  # noqa: E402
+from lauca.eval.mc import load_mc  # noqa: E402
 from lauca.tokenizer import LaucaTokenizer, train_tokenizer  # noqa: E402
 
 part = PARTS[PART]
@@ -57,20 +59,22 @@ except Exception:
     train_tokenizer(tokenizer_sample(TOKENIZER_DOCS), VOCAB_SIZE, tok_dir)
     api.upload_folder(folder_path=tok_dir, path_in_repo="tokenizer", repo_id=DATA_REPO, repo_type="dataset")
 
-# Dekontaminasi: soal + solusi + test HumanEval/MBPP tidak boleh ikut data latih.
+# Dekontaminasi: soal + solusi + test HumanEval/MBPP dan soal MMLU bidang teknik
+# tidak boleh ikut data latih.
 decontam = None
-if PART.split("-")[0] in ("py", "code", "git", "en"):
+if PART.split("-")[0] in ("py", "code", "git", "tech", "en"):
     bench = []
     for name in ("humaneval", "mbpp"):
         for t in load_tasks(name):
             bench += [t["prompt"], t["check"]]
+    bench += [q["question"] + " " + " ".join(q["choices"]) for q in load_mc("mmlu-eng")]
     decontam = Decontaminator(bench, n=13)
     print(f"dekontaminasi: {len(decontam):,} n-gram benchmark")
 
 out = f"{TMP}/shards"
 shutil.rmtree(out, ignore_errors=True)
 meta = build_shards(stream_part(PART), LaucaTokenizer(tok_dir), out, part=PART, kind=part.kind,
-                    shard_tokens=250_000_000, batch_docs=1024, min_chars=200 if part.kind == "text" else 50,
+                    shard_tokens=250_000_000, batch_docs=1024, min_chars=50 if part.kind == "code" else 200,
                     require_indonesian=part.langid, fim_rate=part.fim_rate, meta_rate=part.meta_rate,
                     max_tokens=part.max_tokens, decontam=decontam)
 print(json.dumps(meta, indent=2))

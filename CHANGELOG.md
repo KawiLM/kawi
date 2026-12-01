@@ -3,14 +3,16 @@
 ## [Unreleased] - 0.3.0.dev0
 
 ### Diubah
-- Arah Lauca: **AI model untuk software engineering dan programming**, dibangun dari nol.
+- Arah Lauca: **General-Purpose Engineering Intelligence Model** untuk software engineering,
+  programming, dan computer engineering (10 kemampuan, 12 bidang), dibangun dari nol.
   Bahasa manusia Indonesia + Inggris, Python + 12 bahasa pemrograman. Versi model bahasa
   Indonesia murni ada di commit `ed5f2cf`.
 - Tokenizer: 24 token spesial (chat, FIM, `<|repo_name|>`, `<|file_sep|>`, `<|think|>`,
-  `<|tool_call|>`, cadangan); dilatih dari sampel 45% kode / 25% Inggris / 30% Indonesia.
+  `<|tool_call|>`, cadangan); dilatih dari sampel 45% kode / 10% tanya-jawab teknik / 17% Inggris / 28% Indonesia.
 - Normalisasi teks punya mode kode yang mempertahankan indentasi.
 - Lauca-100M: konteks 2048, batch 4 x 32 akumulasi x 2 GPU; campuran data `mix` per sumber.
-- Golden set ditulis ulang: 28 prompt software engineering dwibahasa.
+- Golden set ditulis ulang: 48 prompt engineering dwibahasa, 25 kategori, field `domain` untuk 12 bidang.
+- Campuran data: `py` 0,18, `code` 0,20, `git` 0,07, `tech` 0,15, `en` 0,25, `id` 0,15.
 - Repo HF baru: `aryasep-a/lauca-corpus`, `aryasep-a/lauca-100m-v2-ckpt`,
   `aryasep-a/lauca-100m-instruct-v2-ckpt`.
 
@@ -23,6 +25,10 @@
 - `lauca generate --suffix` (fill-in-the-middle); bpb per sumber di `lauca eval`.
 - Format SFT dengan field `reasoning`; spec format `code` dan `code:python`.
 - Config ablasi `lauca-20m`.
+- Sumber `tech-p00`/`tech-p01`: 36 situs teknik Stack Exchange + Stack Overflow dari Common Pile
+  (CC BY-SA), dengan mode pembersihan `mixed` (teks + kode).
+- `lauca eval-mc`: MMLU bidang teknik (cloze, acc/acc_norm per subjek); dekontaminasi MMLU.
+- `docs/agent.md`: jalur Lauca Agent (F8). `docs/brand/`: identitas, logo, warna, tipografi, fotografi.
 - Dokumen: `PLAN.md` (identitas, visi, misi, prinsip, strategi), roadmap F0-F7,
   `evaluation.md`, `foundations.md`.
 

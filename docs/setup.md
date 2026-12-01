@@ -39,8 +39,8 @@ Data disimpan di dataset HF privat `aryasep-a/lauca-corpus` (dibuat otomatis).
 
 1. Actions > `prepare-data` > part `py-p00`. Sesi pertama juga melatih tokenizer dari sampel
    campuran (kode/Inggris/Indonesia). Tunggu selesai di Kaggle (cek log kernel).
-2. Lanjutkan satu per satu: `code-p00` -> `git-p00` -> `en-p00` -> `id-p00`, lalu sisanya
-   (`py-p01`, `code-p01`, `en-p01`, `id-p01`, `id-p02`).
+2. Lanjutkan satu per satu: `code-p00` -> `git-p00` -> `tech-p00` -> `en-p00` -> `id-p00`, lalu
+   sisanya (`tech-p01`, `py-p01`, `code-p01`, `en-p01`, `id-p01`, `id-p02`).
    **Jangan jalankan dua bagian bersamaan**: semua bagian memakai kernel Kaggle yang sama
    (`lauca-prepare`), jadi push kedua akan menimpa sesi pertama.
 3. Actions > `pretrain` > Run workflow (setelah itu otomatis Senin & Kamis). Kernel menolak
@@ -48,7 +48,13 @@ Data disimpan di dataset HF privat `aryasep-a/lauca-corpus` (dibuat otomatis).
 4. Setelah `summary.json` di `aryasep-a/lauca-100m-v2-ckpt` menunjukkan step 10000:
    Actions > `release` > version `0.3.0`, stage `base`. Rilis publik ke `aryasep-a/lauca-100m`.
 
-Setiap akhir sesi pretraining, `eval.json` berisi bpb per sumber dan pass@1 HumanEval/MBPP.
+Setiap akhir sesi pretraining, `eval.json` berisi bpb per sumber, pass@1 HumanEval/MBPP, dan
+akurasi MMLU bidang teknik (`knowledge`). Manual:
+
+```bash
+lauca eval-mc --ckpt artifacts/lauca-100m/best.pt --tokenizer artifacts/tokenizer \
+              --tasks mmlu-eng --out artifacts/lauca-100m/eval.json
+```
 
 ## 5. SFT (tahap instruct)
 
