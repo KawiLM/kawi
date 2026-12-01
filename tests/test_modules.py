@@ -127,7 +127,8 @@ def test_linear_input_gradient():
     layer.bias.data = np.random.randn(3).astype(np.float64) * 0.1
     x = np.random.randn(2, 4).astype(np.float64)
     upstream = np.random.randn(2, 3).astype(np.float64)
-    analytic = layer.backward(upstream) if False else (layer.forward(x) or layer.backward(upstream))
+    layer.forward(x)
+    analytic = layer.backward(upstream)
     def loss_x(inp):
         o = layer.forward(inp)
         return float(np.sum(o * upstream))
@@ -212,7 +213,7 @@ def test_adam_step():
 
 
 def test_optimizer_validation():
-    layer = Linear(2, 2)
+    layer = LinearLinear(2, 2)
     with pytest.raises(ValueError):
         SGD(layer.parameters(), lr=-0.1)
     with pytest.raises(ValueError):
