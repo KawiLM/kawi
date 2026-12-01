@@ -1,0 +1,69 @@
+{
+  "meta": {
+    "ckpt": "artifacts/tiny/run/best.pt",
+    "step": 60,
+    "time": 1796162328.0868502,
+    "params": 131392
+  },
+  "tokens": 768,
+  "bytes": 3818,
+  "loss": 2.0044,
+  "ppl": 7.42,
+  "bpb": 0.5817,
+  "by_source": {
+    "id": {
+      "tokens": 640,
+      "bytes": 3539,
+      "loss": 2.0107,
+      "ppl": 7.47,
+      "bpb": 0.5246
+    },
+    "py": {
+      "tokens": 128,
+      "bytes": 279,
+      "loss": 1.9725,
+      "ppl": 7.19,
+      "bpb": 1.3056
+    }
+  },
+  "code": {
+    "smoke_code": {
+      "n_tasks": 2,
+      "n_samples": 1,
+      "temperature": 0.0,
+      "pass@1": 0.0,
+      "details": [
+        {
+          "task_id": "smoke/add",
+          "passed": [
+            false
+          ],
+          "completion": "  result = []\n    return result = []\n    for x >  if xs:\n        result.append(x *  result"
+        },
+        {
+          "task_id": "smoke/rev",
+          "passed": [
+            false
+          ],
+          "completion": "  result = []\n    for x >  if x >  result.append(x *  result.append(xs):\n   "
+        }
+      ],
+      "step": 60
+    }
+  },
+  "knowledge": {
+    "smoke_mc": {
+      "n": 3,
+      "acc": 0.3333,
+      "acc_norm": 0.3333,
+      "by_subject": {
+        "smoke": {
+          "n": 3,
+          "acc": 0.3333,
+          "acc_norm": 0.3333
+        }
+      },
+      "step": 60
+    }
+  }
+}
