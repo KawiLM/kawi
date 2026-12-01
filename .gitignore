@@ -23,3 +23,9 @@ outputs/
 runs/
 wandb/
 models/
+
+# artefak training lokal
+artifacts/
+*.pt
+*.bin
+eval/results/*.json

@@ -2,33 +2,32 @@
 
 | Folder | Isi | Di-commit? |
 |---|---|---|
-| `eval/` | Golden set (`golden.jsonl`) dan rubrik | Ya. Jangan pernah dipakai untuk training |
-| `seed/` | Contoh buatan tangan berkualitas tinggi | Ya |
-| `raw/` | Data mentah (dataset publik, feedback) | Tidak, simpan di HF Datasets privat |
-| `processed/` | `train.jsonl`, `validation.jsonl`, `stats.json` hasil `lauca prep` | Tidak, di-upload ke HF Datasets |
+| `eval/` | Golden set (`golden.jsonl`) dan rubrik untuk tahap instruct | Ya. Jangan pernah dipakai untuk training |
+| `raw/` | Data instruksi mentah untuk SFT | Tidak |
+| `processed/pretrain/` | Shard `train_*.bin` / `val_*.bin` (uint16) + `meta*.json` | Tidak, di HF Datasets `aryasep-a/lauca-pretrain` |
+| `processed/sft/` | `train.jsonl`, `validation.jsonl`, `stats.json` hasil `lauca prep-sft` | Tidak |
 
-## Format
+## Korpus pretraining
+
+| Bagian | Sumber | Lisensi | Filter |
+|---|---|---|---|
+| p00 | Wikipedia `20231101.id` + FineWeb-2 `ind_Latn` split test | CC BY-SA 4.0 / ODC-By 1.0 | normalisasi, PII, langid, dedup exact, min 200 karakter |
+| p01 | FineWeb-2 `ind_Latn` `train/000_00000.parquet` | ODC-By 1.0 | normalisasi, PII, dedup exact, min 200 karakter |
+| p02 | FineWeb-2 `ind_Latn` `train/000_00001.parquet` | ODC-By 1.0 | sama dengan p01 |
+
+FineWeb-2 sudah difilter bahasa dan dideduplikasi oleh penyusunnya, jadi filter langid
+heuristik kita hanya dipakai untuk p00. Setiap dokumen ke-200 masuk split val.
+
+Format shard: token uint16 berurutan, tiap dokumen `<|bos|> ... <|eos|>`. `meta_pNN.json`
+mencatat jumlah dokumen, token, byte, dan statistik filter.
+
+## Data SFT
 
 Satu baris JSON per contoh, format chat:
 
 ```json
-{"id": "seed-001", "messages": [{"role": "user", "content": "..."}, {"role": "assistant", "content": "..."}], "source": "handmade", "license": "CC-BY-4.0"}
+{"id": "sft-001", "messages": [{"role": "user", "content": "..."}, {"role": "assistant", "content": "..."}], "source": "handmade", "license": "CC-BY-4.0"}
 ```
 
 Golden set: `{"id", "category", "prompt", "format"?, "must_refuse"?, "expect_indonesian"?}`.
-Spesifikasi `format`: `list`, `numbered`, `table`, `json`, `max_words:N`, `min_items:N` (bisa digabung dengan koma).
-
-## Sumber dan lisensi
-
-Catat setiap sumber di tabel ini sebelum dipakai training.
-
-| Sumber | Lisensi | Jumlah setelah prep | Catatan |
-|---|---|---|---|
-| Seed buatan tangan | CC-BY-4.0 | 8 | Target 150–200 untuk Lauca 1.0 |
-| Feedback pengguna (VPS) | Persetujuan pengguna | 0 | Hanya baris dengan `consent = 1` |
-
-## Aturan
-
-- Tidak ada data pribadi. `lauca prep` menyamarkan NIK, nomor HP, dan email, tetapi tetap periksa manual.
-- `lauca prep` otomatis membuang contoh yang mirip golden set (cek kontaminasi).
-- Data sintetis dari model lain hanya boleh dari model yang lisensinya mengizinkan output dipakai untuk training.
+Spesifikasi `format`: `list`, `numbered`, `table`, `json`, `max_words:N`, `min_items:N`.

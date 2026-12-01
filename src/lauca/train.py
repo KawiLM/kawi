@@ -1,0 +1,300 @@
+"""Loop pretraining & SFT Lauca.
+
+Dirancang untuk sesi Kaggle 2x T4 (fp16, DDP via torchrun) yang dibatasi 12 jam:
+- `max_minutes` menghentikan training dengan rapi lalu menyimpan checkpoint;
+- `--resume` melanjutkan dari `out_dir/ckpt.pt` (step, optimizer, scaler, RNG).
+Juga jalan di CPU untuk uji cepat (config tiny).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import time
+from contextlib import nullcontext
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.distributed as dist
+
+from lauca.model import Lauca, LaucaConfig
+
+
+@dataclass
+class TrainConfig:
+    mode: str = "pretrain"  # pretrain | sft
+    data_dir: str = "data/processed/pretrain"
+    sft_path: str = ""  # jsonl {messages:[...]} untuk mode sft
+    tokenizer: str = "artifacts/tokenizer"
+    out_dir: str = "artifacts/run"
+    init_from: str = ""  # checkpoint awal (mis. hasil pretrain) untuk sft
+    micro_batch: int = 16
+    grad_accum: int = 16
+    max_steps: int = 10000
+    lr: float = 6e-4
+    min_lr: float = 6e-5
+    warmup_steps: int = 500
+    weight_decay: float = 0.1
+    grad_clip: float = 1.0
+    eval_every: int = 250
+    eval_tokens: int = 2_000_000
+    save_every: int = 250
+    log_every: int = 10
+    max_minutes: float = 0.0  # 0 = tanpa batas
+    dtype: str = "auto"  # auto | float32 | float16 | bfloat16
+    compile: bool = False
+    seed: int = 1337
+    extra: dict = field(default_factory=dict)
+
+
+def load_config(path: str | Path) -> tuple[LaucaConfig, TrainConfig]:
+    import yaml
+
+    raw = yaml.safe_load(Path(path).read_text())
+    model = dict(raw.get("model", {}))
+    train = dict(raw.get("train", {}))
+    if model.get("vocab_size") == "auto":
+        model.pop("vocab_size")
+        meta = Path(train.get("data_dir", TrainConfig.data_dir)) / "meta.json"
+        tok_meta = Path(train.get("tokenizer", TrainConfig.tokenizer)) / "tokenizer_meta.json"
+        src = meta if meta.exists() else tok_meta
+        if src.exists():
+            model["vocab_size"] = json.loads(src.read_text())["vocab_size"]
+    return LaucaConfig.from_dict(model), TrainConfig(**train)
+
+
+def lr_at(step: int, tc: TrainConfig) -> float:
+    if step < tc.warmup_steps:
+        return tc.lr * (step + 1) / tc.warmup_steps
+    if step >= tc.max_steps:
+        return tc.min_lr
+    r = (step - tc.warmup_steps) / max(1, tc.max_steps - tc.warmup_steps)
+    return tc.min_lr + 0.5 * (1 + math.cos(math.pi * r)) * (tc.lr - tc.min_lr)
+
+
+def _dtype(name: str, device: str) -> torch.dtype:
+    if name == "auto":
+        if device != "cuda":
+            return torch.float32
+        return torch.bfloat16 if torch.cuda.is_bf16_supported(including_emulation=False) else torch.float16
+    return {"float32": torch.float32, "float16": torch.float16, "bfloat16": torch.bfloat16}[name]
+
+
+class SFTLoader:
+    """Batch SFT: contoh di-pad ke panjang terpanjang dalam batch, label -100 di luar jawaban."""
+
+    def __init__(self, path: str, tokenizer, seq_len: int, seed: int = 0) -> None:
+        from lauca.data.clean import to_messages
+        from lauca.io import read_jsonl
+
+        self.items = []
+        for r in read_jsonl(path):
+            ids, labels = tokenizer.encode_chat(to_messages(r))
+            ids, labels = ids[: seq_len + 1], labels[: seq_len + 1]
+            if any(t != -100 for t in labels[1:]):
+                self.items.append((ids, labels))
+        if not self.items:
+            raise ValueError(f"tidak ada contoh SFT valid di {path}")
+        self.rng = np.random.default_rng(seed)
+
+    def batch(self, batch_size: int):
+        idx = self.rng.integers(0, len(self.items), size=batch_size)
+        L = max(len(self.items[i][0]) for i in idx) - 1
+        x = np.zeros((batch_size, L), dtype=np.int64)
+        y = np.full((batch_size, L), -100, dtype=np.int64)
+        for b, i in enumerate(idx):
+            ids, labels = self.items[i]
+            n = len(ids) - 1
+            x[b, :n] = ids[:-1]
+            y[b, :n] = labels[1:]
+        return x, y
+
+
+def save_checkpoint(path: Path, model, optimizer, scaler, step: int, mcfg: LaucaConfig, tcfg: TrainConfig, extra=None):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    torch.save(
+        {
+            "model": model.state_dict(),
+            "optimizer": optimizer.state_dict() if optimizer else None,
+            "scaler": scaler.state_dict() if scaler else None,
+            "step": step,
+            "model_config": mcfg.to_dict(),
+            "train_config": tcfg.__dict__,
+            "extra": extra or {},
+        },
+        tmp,
+    )
+    os.replace(tmp, path)
+
+
+def load_model(path: str | Path, device: str = "cpu") -> tuple[Lauca, dict]:
+    ck = torch.load(path, map_location=device, weights_only=False)
+    model = Lauca(LaucaConfig.from_dict(ck["model_config"]))
+    model.load_state_dict(ck["model"])
+    return model.to(device), ck
+
+
+@torch.no_grad()
+def evaluate(model, loader, batch_size: int, max_tokens: int, device: str, ctx) -> float:
+    model.eval()
+    total, n = 0.0, 0
+    for x, y in loader.sequential(batch_size, max_tokens):
+        with ctx:
+            _, loss = model(torch.from_numpy(x).to(device), torch.from_numpy(y).to(device))
+        total += loss.item() * x.size
+        n += x.size
+    model.train()
+    return total / max(n, 1)
+
+
+def train(mcfg: LaucaConfig, tc: TrainConfig, resume: bool = False) -> dict:
+    ddp = int(os.environ.get("WORLD_SIZE", "1")) > 1
+    if ddp:
+        dist.init_process_group("nccl" if torch.cuda.is_available() else "gloo")
+        rank, world = dist.get_rank(), dist.get_world_size()
+        local = int(os.environ.get("LOCAL_RANK", 0))
+        device = f"cuda:{local}" if torch.cuda.is_available() else "cpu"
+        if device.startswith("cuda"):
+            torch.cuda.set_device(device)
+    else:
+        rank, world = 0, 1
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+    master = rank == 0
+    dev_type = "cuda" if device.startswith("cuda") else "cpu"
+    torch.manual_seed(tc.seed + rank)
+    dtype = _dtype(tc.dtype, dev_type)
+    ctx = torch.autocast(dev_type, dtype=dtype) if dtype != torch.float32 else nullcontext()
+    scaler = torch.amp.GradScaler(dev_type, enabled=dtype == torch.float16)
+
+    out = Path(tc.out_dir)
+    ckpt_path = out / "ckpt.pt"
+    model = Lauca(mcfg).to(device)
+    step = 0
+    optimizer = model.configure_optimizer(tc.lr, tc.weight_decay, device_type=dev_type)
+    best_val = float("inf")
+    if resume and ckpt_path.exists():
+        ck = torch.load(ckpt_path, map_location=device, weights_only=False)
+        model.load_state_dict(ck["model"])
+        optimizer.load_state_dict(ck["optimizer"])
+        if ck.get("scaler"):
+            scaler.load_state_dict(ck["scaler"])
+        step = ck["step"]
+        best_val = ck.get("extra", {}).get("best_val", best_val)
+        if master:
+            print(f"lanjut dari step {step}")
+    elif tc.init_from:
+        ck = torch.load(tc.init_from, map_location=device, weights_only=False)
+        model.load_state_dict(ck["model"])
+        if master:
+            print(f"inisialisasi dari {tc.init_from}")
+
+    raw_model = model
+    if tc.compile and dev_type == "cuda":
+        model = torch.compile(model)
+    if ddp:
+        from torch.nn.parallel import DistributedDataParallel as DDP
+
+        model = DDP(model, device_ids=[int(os.environ.get("LOCAL_RANK", 0))] if dev_type == "cuda" else None)
+
+    if tc.mode == "pretrain":
+        from lauca.data.shards import TokenLoader
+
+        train_loader = TokenLoader(tc.data_dir, "train", mcfg.max_seq_len, seed=tc.seed + rank + step)
+        val_loader = TokenLoader(tc.data_dir, "val", mcfg.max_seq_len, seed=0)
+    elif tc.mode == "sft":
+        from lauca.tokenizer import LaucaTokenizer
+
+        tok = LaucaTokenizer(tc.tokenizer)
+        train_loader = SFTLoader(tc.sft_path, tok, mcfg.max_seq_len, seed=tc.seed + rank + step)
+        val_loader = None
+    else:
+        raise ValueError(f"mode tidak dikenal: {tc.mode}")
+
+    tokens_per_step = tc.micro_batch * mcfg.max_seq_len * tc.grad_accum * world
+    if master:
+        out.mkdir(parents=True, exist_ok=True)
+        print(f"parameter: {raw_model.num_params() / 1e6:.2f}M | token/step: {tokens_per_step:,} | dtype: {dtype}")
+    log = open(out / "log.jsonl", "a") if master else None
+    t0 = time.time()
+    t_last = t0
+    last_val = None
+    stop_reason = "max_steps"
+
+    def _save():
+        if master:
+            save_checkpoint(ckpt_path, raw_model, optimizer, scaler, step, mcfg, tc, {"best_val": best_val})
+
+    while step < tc.max_steps:
+        lr = lr_at(step, tc)
+        for g in optimizer.param_groups:
+            g["lr"] = lr
+        loss_acc = 0.0
+        for micro in range(tc.grad_accum):
+            x, y = train_loader.batch(tc.micro_batch)
+            x, y = torch.from_numpy(x).to(device), torch.from_numpy(y).to(device)
+            sync = (not ddp) or micro == tc.grad_accum - 1
+            with nullcontext() if sync else model.no_sync():
+                with ctx:
+                    _, loss = model(x, y)
+                loss = loss / tc.grad_accum
+                scaler.scale(loss).backward()
+            loss_acc += loss.item()
+        scaler.unscale_(optimizer)
+        gnorm = torch.nn.utils.clip_grad_norm_(raw_model.parameters(), tc.grad_clip)
+        scaler.step(optimizer)
+        scaler.update()
+        optimizer.zero_grad(set_to_none=True)
+        step += 1
+
+        if master and step % tc.log_every == 0:
+            now = time.time()
+            tps = tokens_per_step * tc.log_every / max(now - t_last, 1e-9)
+            t_last = now
+            rec = {"step": step, "loss": round(loss_acc, 4), "lr": lr,
+                   "gnorm": round(float(gnorm), 3), "tok_s": int(tps)}
+            print(json.dumps(rec))
+            log.write(json.dumps(rec) + "\n")
+            log.flush()
+        if val_loader is not None and master and (step % tc.eval_every == 0 or step == tc.max_steps):
+            last_val = evaluate(raw_model, val_loader, tc.micro_batch, tc.eval_tokens, device, ctx)
+            rec = {"step": step, "val_loss": round(last_val, 4)}
+            print(json.dumps(rec))
+            log.write(json.dumps(rec) + "\n")
+            log.flush()
+            if last_val < best_val:
+                best_val = last_val
+                save_checkpoint(out / "best.pt", raw_model, None, None, step, mcfg, tc, {"val_loss": last_val})
+        if step % tc.save_every == 0:
+            _save()
+        # keputusan berhenti harus sama di semua rank, kalau tidak DDP akan macet di all-reduce
+        flag = 0
+        if tc.max_minutes and (time.time() - t0) / 60 >= tc.max_minutes:
+            flag = 1
+        if not math.isfinite(loss_acc):
+            flag = 2
+        if ddp:
+            t = torch.tensor([flag], device=device)
+            dist.all_reduce(t, op=dist.ReduceOp.MAX)
+            flag = int(t.item())
+        if flag:
+            stop_reason = "nan" if flag == 2 else "time_budget"
+            break
+
+    _save()
+    if tc.mode == "sft" and master:
+        save_checkpoint(out / "best.pt", raw_model, None, None, step, mcfg, tc, {})
+    if log:
+        log.close()
+    if ddp:
+        dist.destroy_process_group()
+    summary = {"step": step, "stop": stop_reason, "val_loss": last_val, "best_val": best_val,
+               "minutes": round((time.time() - t0) / 60, 2), "params": raw_model.num_params()}
+    if not math.isfinite(summary["best_val"]):
+        summary["best_val"] = None
+    if master:
+        (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    return summary

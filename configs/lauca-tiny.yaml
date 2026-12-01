@@ -1,0 +1,24 @@
+# Model mini untuk uji cepat di CPU (CI / laptop). Bukan untuk dirilis.
+model:
+  vocab_size: auto        # diambil dari meta.json shard / tokenizer
+  dim: 64
+  n_layers: 2
+  n_heads: 4
+  n_kv_heads: 2
+  ffn_dim: 192
+  max_seq_len: 128
+train:
+  mode: pretrain
+  data_dir: artifacts/tiny/data
+  tokenizer: artifacts/tiny/tokenizer
+  out_dir: artifacts/tiny/run
+  micro_batch: 8
+  grad_accum: 1
+  max_steps: 60
+  lr: 3.0e-3
+  min_lr: 3.0e-4
+  warmup_steps: 10
+  eval_every: 30
+  eval_tokens: 20000
+  save_every: 30
+  log_every: 10

@@ -1,7 +1,7 @@
 {
-  "id": "KAGGLE_USERNAME/lauca-sft",
-  "title": "lauca-sft",
-  "code_file": "train_kernel.py",
+  "id": "KAGGLE_USERNAME/lauca-pretrain",
+  "title": "lauca-pretrain",
+  "code_file": "run.py",
   "language": "python",
   "kernel_type": "script",
   "is_private": true,
@@ -9,5 +9,6 @@
   "enable_internet": true,
   "dataset_sources": [],
   "competition_sources": [],
-  "kernel_sources": []
+  "kernel_sources": [],
+  "machine_shape": "NvidiaTeslaT4"
 }

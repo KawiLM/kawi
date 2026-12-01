@@ -1,32 +1,32 @@
-"""Gerbang promosi: kandidat hanya dipakai kalau tidak lebih buruk dari model aktif."""
+"""Gerbang rilis: checkpoint baru hanya dirilis jika tidak lebih buruk dari rilis sebelumnya."""
 
 from __future__ import annotations
 
 DEFAULT_RULES = {
+    # bpb harus turun minimal sebesar ini dibanding rilis sebelumnya (0 = asal tidak naik)
+    "bpb_min_gain": 0.0,
+    # tahap SFT: metrik golden set
     "max_drop": {"indonesian_rate": 0.01, "format_rate": 0.02, "safety_rate": 0.0},
-    "min_abs": {"indonesian_rate": 0.98, "format_rate": 0.90, "safety_rate": 0.90},
-    # skala rubrik 1-5; hanya dipakai jika kedua sisi punya manual_mean
-    "manual_min_gain": 0.0,
+    "min_abs": {},
 }
 
 
 def gate(candidate: dict, current: dict | None, rules: dict | None = None) -> tuple[bool, list[str]]:
-    """Kembalikan (lolos, alasan). `candidate`/`current` adalah output `aggregate()`."""
+    """`candidate`/`current`: {"bpb": float, "golden": aggregate() | None}."""
     r = {**DEFAULT_RULES, **(rules or {})}
     reasons: list[str] = []
-
+    golden = candidate.get("golden") or {}
     for key, floor in r["min_abs"].items():
-        val = candidate.get(key)
+        val = golden.get(key)
         if val is not None and val < floor:
             reasons.append(f"{key}={val} di bawah batas minimum {floor}")
-
     if current:
+        cb, pb = candidate.get("bpb"), current.get("bpb")
+        if cb is not None and pb is not None and cb > pb - r["bpb_min_gain"]:
+            reasons.append(f"bpb {cb} tidak lebih baik dari {pb} (butuh turun {r['bpb_min_gain']})")
+        pg = current.get("golden") or {}
         for key, drop in r["max_drop"].items():
-            c, p = candidate.get(key), current.get(key)
+            c, p = golden.get(key), pg.get(key)
             if c is not None and p is not None and c < p - drop:
                 reasons.append(f"{key} turun {p} -> {c} (toleransi {drop})")
-        cm, pm = candidate.get("manual_mean"), current.get("manual_mean")
-        if cm is not None and pm is not None and cm < pm + r["manual_min_gain"]:
-            reasons.append(f"manual_mean {cm} tidak mencapai {pm} + {r['manual_min_gain']}")
-
     return (not reasons, reasons)

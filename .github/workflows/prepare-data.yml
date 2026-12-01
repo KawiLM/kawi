@@ -1,0 +1,38 @@
+# Siapkan tokenizer + shard pretraining di Kaggle (CPU, gratis, tanpa kuota GPU).
+# Jalankan manual satu per satu: p00 (juga melatih tokenizer), lalu p01, p02.
+name: prepare-data
+
+on:
+  workflow_dispatch:
+    inputs:
+      part:
+        description: "Bagian korpus"
+        type: choice
+        options: [p00, p01, p02]
+        default: p00
+
+jobs:
+  push-kernel:
+    runs-on: ubuntu-latest
+    env:
+      KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+      KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+      DATA_REPO: ${{ vars.LAUCA_DATA_REPO || 'aryasep-a/lauca-pretrain' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cek secrets
+        run: |
+          if [ -z "$KAGGLE_USERNAME" ] || [ -z "$KAGGLE_KEY" ]; then
+            echo "Secrets KAGGLE_USERNAME / KAGGLE_KEY belum diisi." >> "$GITHUB_STEP_SUMMARY"; exit 1
+          fi
+      - run: pip install kaggle
+      - name: Push kernel
+        run: |
+          d=kaggle/prepare
+          sed -i "s#KAGGLE_USERNAME#${KAGGLE_USERNAME}#" $d/kernel-metadata.json
+          sed -i "s#^PART = .*LAUCA_PART\$#PART = \"${{ inputs.part }}\"#" $d/run.py
+          sed -i "s#^DATA_REPO = .*LAUCA_DATA_REPO\$#DATA_REPO = \"${DATA_REPO}\"#" $d/run.py
+          sed -i "s#^REF = .*LAUCA_REF\$#REF = \"${GITHUB_REF_NAME}\"#" $d/run.py
+          grep -nE "^(PART|DATA_REPO|REF) =" $d/run.py
+          kaggle kernels push -p $d
+          echo "Kernel lauca-prepare (${{ inputs.part }}) dikirim ke Kaggle." >> "$GITHUB_STEP_SUMMARY"

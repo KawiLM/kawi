@@ -1,47 +1,106 @@
-"""CLI Lauca: `lauca prep | eval | gate | export-feedback`."""
+"""CLI Lauca.
+
+    lauca tokenizer   latih tokenizer BPE dari korpus
+    lauca prepare     bersihkan + tokenisasi korpus ke shard biner
+    lauca prep-sft    bersihkan data instruksi (dedup + cek kontaminasi golden set)
+    lauca train       pretraining / SFT dari config YAML
+    lauca eval        bits-per-byte + golden set
+    lauca gate        bandingkan hasil eval kandidat vs rilis sebelumnya
+    lauca export      ekspor checkpoint ke format Hugging Face (Llama)
+    lauca generate    coba model dari terminal
+"""
 
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
+import os
 import random
 import sys
 import time
+from collections.abc import Iterator
 from pathlib import Path
 
 import yaml
 
-from lauca.data import clean_records, dedup_records, find_contamination
-from lauca.eval.gate import gate
-from lauca.eval.runner import openai_generate, run_golden
 from lauca.io import read_jsonl, write_json, write_jsonl
 
 
-def _load_cfg(path: str | None) -> dict:
+def _load_yaml(path: str | None) -> dict:
     if not path:
         return {}
     return yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
 
 
-def cmd_prep(a: argparse.Namespace) -> int:
-    cfg = _load_cfg(a.config)
-    system = cfg.get("system_prompt")
+def iter_source(spec: str, field: str = "text") -> Iterator[str]:
+    """Sumber teks: path lokal (.txt/.jsonl) atau `hf:<repo>[:<config>][@split]` (streaming)."""
+    if spec.startswith("hf:"):
+        from datasets import load_dataset
+
+        body = spec[3:]
+        split = "train"
+        if "@" in body:
+            body, split = body.rsplit("@", 1)
+        repo, _, name = body.partition(":")
+        ds = load_dataset(repo, name or None, split=split, streaming=True)
+        for r in ds:
+            if r.get(field):
+                yield r[field]
+    else:
+        from lauca.tokenizer import iter_texts
+
+        yield from iter_texts([spec], field=field)
+
+
+def _texts(a) -> Iterator[str]:
+    it = itertools.chain.from_iterable(iter_source(s, a.field) for s in a.inputs)
+    skip = getattr(a, "skip_docs", 0)
+    return itertools.islice(it, skip, skip + a.max_docs if a.max_docs else None)
+
+
+def cmd_tokenizer(a) -> int:
+    from lauca.data.clean import normalize_text
+    from lauca.tokenizer import train_tokenizer
+
+    path = train_tokenizer((normalize_text(t) for t in _texts(a)), a.vocab_size, a.out, a.min_frequency)
+    print(f"tokenizer disimpan: {path}")
+    return 0
+
+
+def cmd_prepare(a) -> int:
+    from lauca.data.shards import build_shards
+    from lauca.tokenizer import LaucaTokenizer
+
+    meta = build_shards(
+        _texts(a),
+        LaucaTokenizer(a.tokenizer),
+        a.out,
+        val_every=a.val_every,
+        shard_tokens=a.shard_tokens,
+        min_chars=a.min_chars,
+        require_indonesian=not a.no_langid,
+        part=a.part,
+    )
+    print(json.dumps(meta, indent=2))
+    return 0
+
+
+def cmd_prep_sft(a) -> int:
+    from lauca.data import clean_records, dedup_records, find_contamination
+
     stats: dict = {}
     rows = []
     for p in a.inputs:
-        rows.extend(clean_records(read_jsonl(p), system=system, stats=stats))
+        rows.extend(clean_records(read_jsonl(p), system=a.system, stats=stats))
     before = len(rows)
     rows = dedup_records(rows)
     stats["duplikat_dibuang"] = before - len(rows)
-
-    golden = list(read_jsonl(a.golden))
-    hits = find_contamination(rows, golden)
+    hits = find_contamination(rows, list(read_jsonl(a.golden)))
     bad = {i for i, _, _ in hits}
     rows = [r for i, r in enumerate(rows) if i not in bad]
     stats["kontaminasi_dibuang"] = len(bad)
-
-    rng = random.Random(a.seed)
-    rng.shuffle(rows)
+    random.Random(a.seed).shuffle(rows)
     n_val = max(1, int(len(rows) * a.val_ratio)) if len(rows) > 10 else 0
     out = Path(a.out_dir)
     stats["train"] = write_jsonl(out / "train.jsonl", rows[n_val:])
@@ -51,81 +110,167 @@ def cmd_prep(a: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_eval(a: argparse.Namespace) -> int:
-    cfg = _load_cfg(a.config)
-    items = list(read_jsonl(a.golden))
-    if a.limit:
-        items = items[: a.limit]
-    gen = openai_generate(a.base_url, model=a.model, api_key=a.api_key)
-    result = run_golden(items, gen, system=cfg.get("system_prompt"))
-    result["meta"] = {"model": a.model, "base_url": a.base_url, "time": time.time(),
-                      "golden": a.golden, "n": len(items)}
+def cmd_train(a) -> int:
+    from lauca.train import load_config, train
+
+    mcfg, tcfg = load_config(a.config)
+    if a.max_minutes is not None:
+        tcfg.max_minutes = a.max_minutes
+    if a.max_steps is not None:
+        tcfg.max_steps = a.max_steps
+    if a.out_dir:
+        tcfg.out_dir = a.out_dir
+    summary = train(mcfg, tcfg, resume=a.resume)
+    if os.environ.get("RANK", "0") == "0":
+        print(json.dumps(summary, indent=2))
+    return 0 if summary["stop"] != "nan" else 1
+
+
+def cmd_eval(a) -> int:
+    from lauca.eval.lm import bits_per_byte, make_generator, run_golden
+    from lauca.eval.metrics import aggregate
+    from lauca.tokenizer import LaucaTokenizer
+    from lauca.train import load_model
+
+    model, ck = load_model(a.ckpt)
+    tok = LaucaTokenizer(a.tokenizer)
+    result: dict = {"meta": {"ckpt": a.ckpt, "step": ck["step"], "time": time.time(),
+                             "params": model.num_params()}}
+    if a.data_dir:
+        from lauca.data.shards import TokenLoader
+
+        loader = TokenLoader(a.data_dir, "val", model.cfg.max_seq_len)
+        result.update(bits_per_byte(model, tok, loader, a.batch_size, a.max_tokens))
+    if a.golden:
+        items = list(read_jsonl(a.golden))[: a.limit or None]
+        rows = run_golden(items, make_generator(model, tok, max_new_tokens=a.max_new_tokens), a.system)
+        result["golden"] = aggregate(rows)
+        result["answers"] = rows
     write_json(a.out, result)
-    print(json.dumps(result["summary"], ensure_ascii=False, indent=2))
+    print(json.dumps({k: v for k, v in result.items() if k != "answers"}, ensure_ascii=False, indent=2))
     return 0
 
 
-def _summary(path: str) -> dict:
-    obj = json.loads(Path(path).read_text(encoding="utf-8"))
-    return obj.get("summary", obj)
+def cmd_gate(a) -> int:
+    from lauca.eval.gate import gate
 
+    def _read(p):
+        return json.loads(Path(p).read_text(encoding="utf-8"))
 
-def cmd_gate(a: argparse.Namespace) -> int:
-    rules = _load_cfg(a.rules).get("gate") if a.rules else None
-    current = _summary(a.current) if a.current and Path(a.current).exists() else None
-    ok, reasons = gate(_summary(a.candidate), current, rules)
+    current = _read(a.current) if a.current and Path(a.current).exists() else None
+    ok, reasons = gate(_read(a.candidate), current, _load_yaml(a.rules).get("gate") if a.rules else None)
     print("LOLOS" if ok else "DITOLAK")
     for r in reasons:
         print(" -", r)
     return 0 if ok else 1
 
 
-def cmd_export_feedback(a: argparse.Namespace) -> int:
-    from lauca.feedback import FeedbackStore, export_dpo, export_sft
+def cmd_export(a) -> int:
+    from lauca.export import export_hf
 
-    store = FeedbackStore(a.db)
-    rows = store.rows(since=a.since)
-    out = Path(a.out_dir)
-    n_sft = write_jsonl(out / "feedback_sft.jsonl", export_sft(rows))
-    n_dpo = write_jsonl(out / "feedback_dpo.jsonl", export_dpo(rows))
-    print(json.dumps({"feedback": len(rows), "sft": n_sft, "dpo": n_dpo}))
+    print(f"diekspor ke {export_hf(a.ckpt, a.tokenizer, a.out, a.dtype)}")
+    return 0
+
+
+def cmd_generate(a) -> int:
+    import torch
+
+    from lauca.eval.lm import make_generator
+    from lauca.tokenizer import LaucaTokenizer
+    from lauca.train import load_model
+
+    model, _ = load_model(a.ckpt)
+    tok = LaucaTokenizer(a.tokenizer)
+    if a.chat:
+        gen = make_generator(model, tok, max_new_tokens=a.max_new_tokens, temperature=a.temperature)
+        print(gen(a.prompt))
+        return 0
+    ids = [1, *tok.encode(a.prompt)]
+    out = model.generate(torch.tensor([ids]), max_new_tokens=a.max_new_tokens, temperature=a.temperature,
+                         stop_ids=(2,))
+    print(tok.decode(out[0].tolist()))
     return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="lauca")
+    p = argparse.ArgumentParser(prog="lauca", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    s = sub.add_parser("prep", help="bersihkan, dedup, cek kontaminasi, split train/val")
+    def _src(s):
+        s.add_argument("inputs", nargs="+", help="file .txt/.jsonl atau hf:<repo>[:<config>][@split]")
+        s.add_argument("--field", default="text")
+        s.add_argument("--max-docs", type=int, default=0)
+        s.add_argument("--skip-docs", type=int, default=0, help="lewati N dokumen pertama (lanjutan bagian)")
+
+    s = sub.add_parser("tokenizer", help="latih tokenizer BPE")
+    _src(s)
+    s.add_argument("--vocab-size", type=int, default=32000)
+    s.add_argument("--min-frequency", type=int, default=2)
+    s.add_argument("--out", default="artifacts/tokenizer")
+    s.set_defaults(func=cmd_tokenizer)
+
+    s = sub.add_parser("prepare", help="tokenisasi korpus ke shard")
+    _src(s)
+    s.add_argument("--tokenizer", default="artifacts/tokenizer")
+    s.add_argument("--out", default="data/processed/pretrain")
+    s.add_argument("--val-every", type=int, default=200)
+    s.add_argument("--shard-tokens", type=int, default=100_000_000)
+    s.add_argument("--min-chars", type=int, default=200)
+    s.add_argument("--no-langid", action="store_true", help="matikan filter bahasa Indonesia")
+    s.add_argument("--part", default="", help="label bagian (mis. p00) untuk pemrosesan bertahap")
+    s.set_defaults(func=cmd_prepare)
+
+    s = sub.add_parser("prep-sft", help="bersihkan data instruksi untuk SFT")
     s.add_argument("inputs", nargs="+")
     s.add_argument("--golden", default="data/eval/golden.jsonl")
-    s.add_argument("--out-dir", default="data/processed")
-    s.add_argument("--config", default="configs/lauca-1.0.yaml")
+    s.add_argument("--out-dir", default="data/processed/sft")
+    s.add_argument("--system")
     s.add_argument("--val-ratio", type=float, default=0.05)
     s.add_argument("--seed", type=int, default=42)
-    s.set_defaults(func=cmd_prep)
+    s.set_defaults(func=cmd_prep_sft)
 
-    s = sub.add_parser("eval", help="jalankan golden set ke endpoint OpenAI-compatible")
-    s.add_argument("--base-url", default="http://127.0.0.1:8080")
-    s.add_argument("--model", default="lauca")
-    s.add_argument("--api-key")
-    s.add_argument("--golden", default="data/eval/golden.jsonl")
-    s.add_argument("--config", default="configs/lauca-1.0.yaml")
-    s.add_argument("--out", default="eval/results/baseline.json")
+    s = sub.add_parser("train", help="pretraining / SFT")
+    s.add_argument("--config", required=True)
+    s.add_argument("--resume", action="store_true")
+    s.add_argument("--max-minutes", type=float)
+    s.add_argument("--max-steps", type=int)
+    s.add_argument("--out-dir")
+    s.set_defaults(func=cmd_train)
+
+    s = sub.add_parser("eval", help="bits-per-byte + golden set")
+    s.add_argument("--ckpt", required=True)
+    s.add_argument("--tokenizer", default="artifacts/tokenizer")
+    s.add_argument("--data-dir", help="folder shard (pakai val_*.bin)")
+    s.add_argument("--golden", help="mis. data/eval/golden.jsonl (untuk model hasil SFT)")
+    s.add_argument("--system")
     s.add_argument("--limit", type=int)
+    s.add_argument("--batch-size", type=int, default=8)
+    s.add_argument("--max-tokens", type=int, default=1_000_000)
+    s.add_argument("--max-new-tokens", type=int, default=256)
+    s.add_argument("--out", default="eval/results/latest.json")
     s.set_defaults(func=cmd_eval)
 
-    s = sub.add_parser("gate", help="bandingkan kandidat vs model aktif")
+    s = sub.add_parser("gate", help="kandidat vs rilis sebelumnya")
     s.add_argument("--candidate", required=True)
     s.add_argument("--current")
-    s.add_argument("--rules", default="configs/lauca-1.0.yaml")
+    s.add_argument("--rules")
     s.set_defaults(func=cmd_gate)
 
-    s = sub.add_parser("export-feedback", help="ubah feedback SQLite jadi data SFT/DPO")
-    s.add_argument("--db", required=True)
-    s.add_argument("--out-dir", default="data/raw/feedback")
-    s.add_argument("--since", type=float, default=0.0)
-    s.set_defaults(func=cmd_export_feedback)
+    s = sub.add_parser("export", help="ekspor ke format Hugging Face")
+    s.add_argument("--ckpt", required=True)
+    s.add_argument("--tokenizer", default="artifacts/tokenizer")
+    s.add_argument("--out", default="artifacts/hf")
+    s.add_argument("--dtype", default="float16", choices=["float16", "bfloat16", "float32"])
+    s.set_defaults(func=cmd_export)
+
+    s = sub.add_parser("generate", help="coba model")
+    s.add_argument("--ckpt", required=True)
+    s.add_argument("--tokenizer", default="artifacts/tokenizer")
+    s.add_argument("--prompt", required=True)
+    s.add_argument("--chat", action="store_true", help="pakai template chat (model hasil SFT)")
+    s.add_argument("--max-new-tokens", type=int, default=128)
+    s.add_argument("--temperature", type=float, default=0.8)
+    s.set_defaults(func=cmd_generate)
     return p
 
 

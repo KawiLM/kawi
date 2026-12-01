@@ -16,10 +16,23 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - run: pip install -e ".[dev]"
-      - run: ruff check src tests scripts serve kaggle
+      - name: Install (torch CPU)
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[dev]"
+      - run: ruff check src tests scripts kaggle
       - run: pytest -v
-      - name: Validasi golden set & config
+      - name: Validasi config & golden set
         run: |
           python -c "from lauca.io import read_jsonl; from lauca.eval.metrics import check_format; [check_format('x', r.get('format')) for r in read_jsonl('data/eval/golden.jsonl')]"
-          python -c "import yaml; yaml.safe_load(open('configs/lauca-1.0.yaml'))"
+          for c in configs/*.yaml; do python -c "import sys,yaml; from lauca.model import LaucaConfig; m=yaml.safe_load(open(sys.argv[1]))['model']; m['vocab_size']=32000 if m.get('vocab_size')=='auto' else m['vocab_size']; c=LaucaConfig.from_dict(m); print(sys.argv[1], round(c.num_params()/1e6,1), 'M')" "$c"; done
+      - name: Smoke test CLI ujung-ke-ujung (model tiny)
+        run: |
+          python -c "import sys,json; sys.path.insert(0,'tests'); from conftest import make_corpus; open('corpus.jsonl','w').write(''.join(json.dumps({'text':d})+'\n' for d in make_corpus(1500, 1)))"
+          mkdir -p artifacts/tiny
+          lauca tokenizer corpus.jsonl --vocab-size 512 --out artifacts/tiny/tokenizer
+          lauca prepare corpus.jsonl --tokenizer artifacts/tiny/tokenizer --out artifacts/tiny/data --min-chars 50
+          lauca train --config configs/lauca-tiny.yaml
+          lauca eval --ckpt artifacts/tiny/run/best.pt --tokenizer artifacts/tiny/tokenizer --data-dir artifacts/tiny/data --out eval.json
+          lauca export --ckpt artifacts/tiny/run/best.pt --tokenizer artifacts/tiny/tokenizer --out artifacts/tiny/hf
+          lauca generate --ckpt artifacts/tiny/run/best.pt --tokenizer artifacts/tiny/tokenizer --prompt "Guru kami" --max-new-tokens 20

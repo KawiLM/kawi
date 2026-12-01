@@ -1,0 +1,95 @@
+# Rilis Lauca ke Hugging Face (manual): gerbang eval -> ekspor HF -> GGUF -> unggah.
+# Model 100M cukup kecil untuk diproses di runner CPU GitHub.
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versi rilis, mis. 0.1.0"
+        required: true
+      stage:
+        description: "base = hasil pretraining, instruct = hasil SFT"
+        type: choice
+        options: [base, instruct]
+        default: base
+      force:
+        description: "Abaikan gerbang eval (jangan dipakai untuk rilis biasa)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      DATA_REPO: ${{ vars.LAUCA_DATA_REPO || 'aryasep-a/lauca-pretrain' }}
+      CKPT_REPO: ${{ inputs.stage == 'base' && (vars.LAUCA_CKPT_REPO || 'aryasep-a/lauca-100m-ckpt') || (vars.LAUCA_SFT_CKPT_REPO || 'aryasep-a/lauca-100m-instruct-ckpt') }}
+      RELEASE_REPO: ${{ inputs.stage == 'base' && 'aryasep-a/lauca-100m' || 'aryasep-a/lauca-100m-instruct' }}
+      CONFIG: ${{ inputs.stage == 'base' && 'configs/lauca-100m.yaml' || 'configs/lauca-100m-sft.yaml' }}
+      VERSION: ${{ inputs.version }}
+      STAGE: ${{ inputs.stage }}
+    steps:
+      - name: Cek secrets
+        run: |
+          [ -n "$HF_TOKEN" ] || { echo "Secret HF_TOKEN belum diisi." >> "$GITHUB_STEP_SUMMARY"; exit 1; }
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[hub]"
+          git clone --depth 1 https://github.com/ggml-org/llama.cpp /tmp/llama.cpp
+          pip install /tmp/llama.cpp/gguf-py sentencepiece
+      - name: Unduh checkpoint, tokenizer, dan eval rilis sebelumnya
+        run: |
+          python - <<'PY'
+          import os
+          from huggingface_hub import hf_hub_download, snapshot_download
+          e = os.environ
+          for f in ("best.pt", "eval.json"):
+              hf_hub_download(e["CKPT_REPO"], f, local_dir="artifacts/ckpt")
+          snapshot_download(e["DATA_REPO"], repo_type="dataset", local_dir="artifacts/data",
+                            allow_patterns=["tokenizer/*"])
+          try:
+              hf_hub_download(e["RELEASE_REPO"], "eval.json", local_dir="artifacts/current")
+          except Exception as err:
+              print("belum ada rilis sebelumnya:", err)
+          PY
+      - name: Gerbang eval
+        run: |
+          set +e
+          lauca gate --candidate artifacts/ckpt/eval.json --current artifacts/current/eval.json --rules "$CONFIG" | tee gate.txt
+          code=${PIPESTATUS[0]}
+          { echo "## Gerbang eval"; echo '```'; cat gate.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ $code -ne 0 ] && [ "${{ inputs.force }}" != "true" ]; then exit 1; fi
+      - name: Ekspor HF + GGUF
+        run: |
+          lauca export --ckpt artifacts/ckpt/best.pt --tokenizer artifacts/data/tokenizer --out artifacts/hf --dtype float16
+          cp artifacts/ckpt/eval.json artifacts/hf/eval.json
+          for q in f16 q8_0; do
+            python scripts/convert_gguf.py --llama-cpp /tmp/llama.cpp artifacts/hf --outtype $q \
+              --outfile "artifacts/hf/lauca-100m-${STAGE}-${q}.gguf"
+          done
+          python scripts/model_card.py --eval artifacts/hf/eval.json --config "$CONFIG" --stage "$STAGE" \
+            --version "$VERSION" --data-repo "$DATA_REPO" --out artifacts/hf/README.md
+          ls -la artifacts/hf
+      - name: Unggah ke Hugging Face
+        run: |
+          python - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          e = os.environ
+          api = HfApi()
+          api.create_repo(e["RELEASE_REPO"], private=False, exist_ok=True)
+          api.upload_folder(folder_path="artifacts/hf", repo_id=e["RELEASE_REPO"],
+                            commit_message=f"Lauca {e['STAGE']} v{e['VERSION']}")
+          api.create_tag(e["RELEASE_REPO"], tag=f"v{e['VERSION']}", exist_ok=True)
+          print(f"https://huggingface.co/{e['RELEASE_REPO']}")
+          PY
+          echo "Rilis: https://huggingface.co/${RELEASE_REPO} (tag v${VERSION})" >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,57 @@
+# Lanjutkan pretraining Lauca di Kaggle GPU (2x T4) dua kali seminggu.
+# Tiap sesi ~11 jam -> ~22 jam/minggu, di bawah kuota GPU gratis Kaggle.
+# Kernel melanjutkan dari checkpoint terakhir di HF dan berhenti sendiri saat max_steps tercapai.
+name: pretrain
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 15 * * 1,4"   # Senin & Kamis 22:00 WIB
+
+concurrency: pretrain
+
+jobs:
+  push-kernel:
+    runs-on: ubuntu-latest
+    env:
+      KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+      KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+      DATA_REPO: ${{ vars.LAUCA_DATA_REPO || 'aryasep-a/lauca-pretrain' }}
+      CKPT_REPO: ${{ vars.LAUCA_CKPT_REPO || 'aryasep-a/lauca-100m-ckpt' }}
+      CONFIG: ${{ vars.LAUCA_CONFIG || 'configs/lauca-100m.yaml' }}
+    steps:
+      - name: Cek secrets
+        id: check
+        run: |
+          if [ -z "$KAGGLE_USERNAME" ] || [ -z "$KAGGLE_KEY" ]; then
+            echo "Secrets KAGGLE_USERNAME / KAGGLE_KEY belum diisi, pretraining dilewati." >> "$GITHUB_STEP_SUMMARY"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.ok == 'true'
+      - run: pip install kaggle
+        if: steps.check.outputs.ok == 'true'
+      - name: Lewati jika sesi sebelumnya masih jalan
+        id: status
+        if: steps.check.outputs.ok == 'true'
+        run: |
+          s=$(kaggle kernels status "${KAGGLE_USERNAME}/lauca-pretrain" 2>&1 || true)
+          echo "status: $s"
+          case "$s" in
+            *RUNNING*|*QUEUED*) echo "run=false" >> "$GITHUB_OUTPUT"; echo "Sesi sebelumnya masih jalan." >> "$GITHUB_STEP_SUMMARY" ;;
+            *) echo "run=true" >> "$GITHUB_OUTPUT" ;;
+          esac
+      - name: Push kernel
+        if: steps.status.outputs.run == 'true'
+        run: |
+          d=kaggle/pretrain
+          sed -i "s#KAGGLE_USERNAME#${KAGGLE_USERNAME}#" $d/kernel-metadata.json
+          sed -i "s#^REF = .*LAUCA_REF\$#REF = \"${GITHUB_REF_NAME}\"#" $d/run.py
+          sed -i "s#^CONFIG = .*LAUCA_CONFIG\$#CONFIG = \"${CONFIG}\"#" $d/run.py
+          sed -i "s#^DATA_REPO = .*LAUCA_DATA_REPO\$#DATA_REPO = \"${DATA_REPO}\"#" $d/run.py
+          sed -i "s#^CKPT_REPO = .*LAUCA_CKPT_REPO\$#CKPT_REPO = \"${CKPT_REPO}\"#" $d/run.py
+          grep -nE "^(REF|CONFIG|DATA_REPO|CKPT_REPO) =" $d/run.py
+          kaggle kernels push -p $d
+          echo "Sesi pretraining dikirim ke Kaggle. Pantau di kaggle.com/code/${KAGGLE_USERNAME}/lauca-pretrain" >> "$GITHUB_STEP_SUMMARY"

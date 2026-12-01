@@ -1,73 +1,70 @@
 # Lauca
 
-**AI ringan untuk bahasa kita.** Asisten bahasa Indonesia yang ramah, ringkas, dan bisa jalan offline
-di laptop maupun HP.
+Lauca adalah **model bahasa Indonesia yang dilatih dari nol**. Bukan aplikasi, bukan
+fine-tune model orang lain: arsitektur, tokenizer, data pretraining, dan bobotnya dibangun
+di repo ini, lalu dirilis sebagai bobot terbuka di Hugging Face (format `transformers` + GGUF).
 
-Lauca adalah hasil fine-tune (SFT + QLoRA) dari model open-source kecil, **bukan dilatih dari nol**.
-Base awal: Qwen3 1.7B (Apache-2.0). Kode toolkit NumPy lama ("Laucaa") disimpan di tag
-`legacy-laucaa-v0.2.2` dan branch `legacy/laucaa`.
+| | Lauca-100M |
+|---|---|
+| Arsitektur | decoder-only gaya Llama: RMSNorm, RoPE, SwiGLU, GQA, embedding di-tie |
+| Ukuran | 100,1 juta parameter (12 layer, dim 768, 12 head / 4 KV head, FFN 2048) |
+| Konteks | 1024 token |
+| Tokenizer | BPE byte-level 32.000 token, dilatih sendiri di korpus Indonesia |
+| Data | FineWeb-2 `ind_Latn` + Wikipedia Indonesia, ~5 miliar token |
+| Hardware | Kaggle 2x T4 gratis, sesi 11 jam yang saling menyambung |
 
-## Cara kerja (siklus belajar otomatis)
-
-```
- Pengguna ──► lauca.aryaseptian.my.id (VPS: llama.cpp + gateway)
-                    │  like / dislike / koreksi (hanya yang setuju)
-                    ▼
-            HF Dataset privat (mingguan)
-                    │
-   GitHub Actions "train" (Minggu 03:00 WIB, dilewati kalau data baru < 20)
-     prep + dedup + cek kontaminasi ─► Kaggle T4: SFT QLoRA ─► eval golden set ─► GGUF
-                    │
-            gerbang eval otomatis ── gagal ──► berhenti, model lama tetap jalan
-                    │ lolos
-            Issue "kandidat siap" ─► kamu tinjau ─► workflow "promote"
-                    │
-            VPS menarik GGUF baru tiap jam (update_model.sh), rollback 1 perintah
-```
-
-Model tidak pernah berubah tanpa persetujuanmu. Detail: [docs/automation.md](docs/automation.md).
+Arsitektur sengaja dibuat kompatibel dengan `LlamaForCausalLM`, jadi hasil ekspor langsung
+bisa dimuat `transformers`, dikonversi ke GGUF, dan dijalankan di llama.cpp / Ollama.
+Kecocokan ini diuji otomatis: logit hasil ekspor harus identik dengan model aslinya.
 
 ## Struktur
 
 ```
-configs/            konfigurasi run (YAML): base model, LoRA, training, repo HF, aturan gerbang
-data/eval/          golden set + rubrik (di-commit, TIDAK untuk training)
-data/seed/          contoh buatan tangan
-data/raw, processed gitignored; versi final di HF Datasets
-src/lauca/          paket Python: data (clean, dedup, langid), eval (metrik, runner, gate), feedback
-scripts/            build_dataset.py (dipakai CI), blind_ab.py (penilaian buta)
-kaggle/             kernel training yang dipush otomatis ke Kaggle
-serve/              docker-compose VPS: llama.cpp server + gateway + Cloudflare Tunnel
-eval/results/       hasil evaluasi per versi
-docs/               roadmap, automation, setup VPS, catatan eksperimen, template model card
-tests/              unit test (CPU, tanpa GPU)
+src/lauca/
+  model/          arsitektur (config.py, model.py) + generate dengan KV cache
+  tokenizer.py    tokenizer BPE + template chat (<|system|> <|user|> <|assistant|> <|end|>)
+  data/           pembersihan, filter bahasa, dedup, shard biner uint16 + loader memmap
+  train.py        loop pretraining/SFT: fp16 + GradScaler, DDP torchrun, resume, batas waktu
+  eval/           bits-per-byte, golden set (setelah SFT), gerbang rilis
+  export.py       ekspor ke format Hugging Face Llama
+  cli.py          perintah `lauca ...`
+configs/          lauca-tiny (uji CPU), lauca-100m (pretrain), lauca-100m-sft
+kaggle/           kernel prepare (CPU) dan pretrain (GPU)
+scripts/          konversi GGUF, model card
+.github/workflows ci, prepare-data, pretrain (otomatis 2x/minggu), release
+docs/             roadmap, arsitektur & anggaran komputasi, setup
 ```
 
-## Mulai cepat (laptop)
+## Coba di laptop (CPU, ~1 menit)
 
 ```bash
-pip install -e ".[dev]"
-pytest
-
-# Siapkan data
-lauca prep data/seed/seed.jsonl
-
-# Baseline: jalankan llama.cpp server dengan model dasar, lalu evaluasi
-llama-server -hf unsloth/Qwen3-1.7B-GGUF:Q4_K_M --jinja --reasoning-budget 0 -c 2048 --port 8080
-lauca eval --base-url http://127.0.0.1:8080 --out eval/results/baseline.json
-
-# Bandingkan dua hasil
-lauca gate --candidate eval/results/run1.json --current eval/results/baseline.json
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install -e ".[dev,hub]"
+python -c "import sys,json; sys.path.insert(0,'tests'); from conftest import make_corpus; \
+open('corpus.jsonl','w').write(''.join(json.dumps({'text':d})+'\n' for d in make_corpus(1500,1)))"
+lauca tokenizer corpus.jsonl --vocab-size 512 --out artifacts/tiny/tokenizer
+lauca prepare   corpus.jsonl --tokenizer artifacts/tiny/tokenizer --out artifacts/tiny/data --min-chars 50
+lauca train     --config configs/lauca-tiny.yaml
+lauca generate  --ckpt artifacts/tiny/run/best.pt --tokenizer artifacts/tiny/tokenizer --prompt "Guru kami"
 ```
 
-## Deploy ke VPS
+## Alur training sungguhan
 
-Lihat [docs/vps-setup.md](docs/vps-setup.md) (VPS NAT 2 vCPU / 2 GB, domain `aryaseptian.my.id`).
+1. `prepare-data` (manual, Kaggle CPU): p00 melatih tokenizer + Wikipedia, p01/p02 FineWeb-2.
+   Shard diunggah ke HF Datasets privat `aryasep-a/lauca-pretrain`.
+2. `pretrain` (otomatis Senin & Kamis 22:00 WIB, Kaggle 2x T4): melanjutkan dari checkpoint
+   terakhir di `aryasep-a/lauca-100m-ckpt`, berhenti rapi di menit ke-650, unggah checkpoint
+   tiap jam. Berhenti sendiri saat `max_steps` tercapai.
+3. `release` (manual): gerbang eval (bpb harus lebih baik dari rilis sebelumnya), ekspor HF,
+   GGUF f16 + q8_0, model card, unggah ke `aryasep-a/lauca-100m`.
+4. Tahap instruct: `lauca prep-sft` lalu `lauca train --config configs/lauca-100m-sft.yaml`.
 
-## Roadmap
+Detail: [docs/setup.md](docs/setup.md), [docs/roadmap.md](docs/roadmap.md),
+[docs/architecture.md](docs/architecture.md).
 
-Lihat [docs/roadmap.md](docs/roadmap.md). Ringkas: Lauca 1.0 (teks) → 1.5 (DPO dari feedback) → 2.0 VL.
+## Riwayat
 
-## Lisensi
+- Tag `lauca-finetune-v0`: versi sebelumnya (fine-tune Qwen3 + gateway VPS).
+- Tag `legacy-laucaa-v0.2.2` dan branch `legacy/laucaa`: toolkit NumPy lama.
 
-Kode: MIT. Bobot model mengikuti lisensi base model (Apache-2.0 untuk Qwen3) dan lisensi dataset.
+Lisensi kode: MIT.
