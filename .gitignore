@@ -11,11 +11,13 @@ build/
 .env
 *.sqlite
 *.db
+
 # data besar: simpan di Hugging Face Datasets
 data/raw/*
 data/processed/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep
+
 # artefak model
 *.gguf
 *.safetensors
