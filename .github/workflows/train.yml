@@ -1,0 +1,121 @@
+# Siklus belajar otomatis mingguan:
+# data (seed + feedback) -> prep -> HF Dataset -> Kaggle GPU (SFT + eval + GGUF) -> gerbang eval
+# Kandidat yang lolos TIDAK otomatis dipakai: buka issue, lalu jalankan workflow "promote".
+name: train
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Latih walau data baru sedikit"
+        type: boolean
+        default: false
+  schedule:
+    - cron: "0 20 * * 6"   # Minggu 03:00 WIB
+
+concurrency: train
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+      KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+      LAUCA_FEEDBACK_REPO: ${{ vars.LAUCA_FEEDBACK_REPO }}
+      RUN_ID: ${{ github.run_id }}
+    steps:
+      - name: Cek secrets
+        id: check
+        run: |
+          if [ -z "$HF_TOKEN" ] || [ -z "$KAGGLE_USERNAME" ] || [ -z "$KAGGLE_KEY" ]; then
+            echo "Secrets HF_TOKEN / KAGGLE_USERNAME / KAGGLE_KEY belum diisi, training dilewati." >> "$GITHUB_STEP_SUMMARY"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.ok == 'true'
+      - uses: actions/setup-python@v5
+        if: steps.check.outputs.ok == 'true'
+        with:
+          python-version: "3.12"
+      - name: Install
+        if: steps.check.outputs.ok == 'true'
+        run: pip install -e ".[hub]" kaggle
+
+      - name: Bangun dataset
+        id: data
+        if: steps.check.outputs.ok == 'true'
+        run: |
+          set +e
+          python scripts/build_dataset.py ${{ inputs.force && '--force' || '' }}
+          code=$?
+          if [ $code -eq 78 ]; then echo "run=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          [ $code -eq 0 ] && echo "run=true" >> "$GITHUB_OUTPUT"
+          exit $code
+
+      - name: Push kernel ke Kaggle
+        if: steps.data.outputs.run == 'true'
+        run: |
+          sed -i "s#KAGGLE_USERNAME#${KAGGLE_USERNAME}#" kaggle/kernel-metadata.json
+          sed -i "s#^RUN_ID = .*PLACEHOLDER_RUN_ID\$#RUN_ID = \"${RUN_ID}\"#" kaggle/train_kernel.py
+          grep -n "^RUN_ID" kaggle/train_kernel.py
+          kaggle kernels push -p kaggle
+
+      - name: Tunggu selesai
+        if: steps.data.outputs.run == 'true'
+        run: |
+          for i in $(seq 1 68); do
+            s=$(kaggle kernels status "${KAGGLE_USERNAME}/lauca-sft" 2>&1 || true)
+            echo "$(date -u +%H:%M) $s"
+            case "$s" in
+              *COMPLETE*) exit 0 ;;
+              *ERROR*|*CANCEL*) exit 1 ;;
+            esac
+            sleep 300
+          done
+          echo "timeout menunggu Kaggle"; exit 1
+
+      - name: Ambil hasil & gerbang eval
+        id: gate
+        if: steps.data.outputs.run == 'true'
+        run: |
+          mkdir -p out && kaggle kernels output "${KAGGLE_USERNAME}/lauca-sft" -p out
+          python - <<'PY'
+          import yaml
+          from huggingface_hub import hf_hub_download
+          repo = yaml.safe_load(open("configs/lauca-1.0.yaml"))["hub"]["release_repo"]
+          try:
+              p = hf_hub_download(repo, "eval.json")
+              open("current.json", "w").write(open(p).read())
+          except Exception as e:
+              print("belum ada rilis aktif:", e)
+          PY
+          set +e
+          lauca gate --candidate out/eval.json --current current.json | tee gate.txt
+          echo "pass=$([ ${PIPESTATUS[0]} -eq 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          { echo "## Hasil gerbang"; echo '```'; cat gate.txt; echo '```';
+            python -c "import json;print('```json');print(json.dumps(json.load(open('out/eval.json'))['summary'],indent=2));print('```')"; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Buka issue kandidat
+        if: steps.gate.outputs.pass == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --title "Kandidat Lauca siap ditinjau: run ${RUN_ID}" --body "$(cat <<EOF
+          Kandidat lolos gerbang otomatis.
+
+          1. Cek jawaban di \`runs/${RUN_ID}/eval.json\` (repo kandidat HF), nilai beberapa secara manual.
+          2. Kalau setuju, jalankan workflow **promote** dengan run_id \`${RUN_ID}\`.
+          3. VPS akan menarik model baru dalam 1 jam (cron update_model.sh).
+
+          $(cat gate.txt)
+          EOF
+          )"

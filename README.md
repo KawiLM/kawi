@@ -1,127 +1,73 @@
-# Laucaa
+# Lauca
 
-**Local AI Computation & Architecture Atelier**
+**AI ringan untuk bahasa kita.** Asisten bahasa Indonesia yang ramah, ringkas, dan bisa jalan offline
+di laptop maupun HP.
 
-A pure-Python toolkit for understanding, implementing, and experimenting with the fundamental building blocks of neural networks — designed from the ground up to run productively on modest hardware (CPU-only, 16 GB RAM).
+Lauca adalah hasil fine-tune (SFT + QLoRA) dari model open-source kecil, **bukan dilatih dari nol**.
+Base awal: Qwen3 1.7B (Apache-2.0). Kode toolkit NumPy lama ("Laucaa") disimpan di tag
+`legacy-laucaa-v0.2.2` dan branch `legacy/laucaa`.
 
-> Zero budget. Zero cloud. Maximum transparency.
+## Cara kerja (siklus belajar otomatis)
 
----
-
-## Why Laucaa exists
-
-Modern AI libraries are powerful but often opaque. Laucaa takes the opposite approach:
-
-- Implement core components **from first principles**
-- Keep every operation readable and inspectable
-- Stay lightweight enough to run comfortably on integrated graphics / low-power CPUs
-- Serve as both an educational tool and a research sandbox
-
-It is intentionally **not** another high-level framework wrapper. It is a place to open the black box.
-
-## Features (v0.1.1)
-
-- Clean, modular neural network building blocks (`Linear`, `ReLU`, `Sigmoid`, `Tanh`, `Softmax`, `Sequential`)
-- Correct manual forward + backward implementations (including proper Softmax VJP)
-- Numerically stable Cross-Entropy loss (log-sum-exp formulation)
-- MSE loss
-- SGD (with momentum) and Adam optimizers
-- Dataset generators (`make_moons`, `make_classification`) with local RNG and proper sample counting
-- `DataLoader` with validation
-- Sample-weighted training / evaluation metric aggregation
-- Working example that trains a real MLP on the two-moons dataset
-- Expanded mathematical unit tests and numerical gradient checks
-- GitHub Actions CI for Python 3.10 and 3.13
-
-## Quick Start
-
-### Requirements
-
-- Python ≥ 3.10
-- NumPy ≥ 1.24
-
-### Installation
-
-```bash
-git clone https://github.com/aryasep-a/Laucaa.git
-cd Laucaa
-pip install -e .
+```
+ Pengguna ──► lauca.aryaseptian.my.id (VPS: llama.cpp + gateway)
+                    │  like / dislike / koreksi (hanya yang setuju)
+                    ▼
+            HF Dataset privat (mingguan)
+                    │
+   GitHub Actions "train" (Minggu 03:00 WIB, dilewati kalau data baru < 20)
+     prep + dedup + cek kontaminasi ─► Kaggle T4: SFT QLoRA ─► eval golden set ─► GGUF
+                    │
+            gerbang eval otomatis ── gagal ──► berhenti, model lama tetap jalan
+                    │ lolos
+            Issue "kandidat siap" ─► kamu tinjau ─► workflow "promote"
+                    │
+            VPS menarik GGUF baru tiap jam (update_model.sh), rollback 1 perintah
 ```
 
-Development dependencies:
+Model tidak pernah berubah tanpa persetujuanmu. Detail: [docs/automation.md](docs/automation.md).
+
+## Struktur
+
+```
+configs/            konfigurasi run (YAML): base model, LoRA, training, repo HF, aturan gerbang
+data/eval/          golden set + rubrik (di-commit, TIDAK untuk training)
+data/seed/          contoh buatan tangan
+data/raw, processed gitignored; versi final di HF Datasets
+src/lauca/          paket Python: data (clean, dedup, langid), eval (metrik, runner, gate), feedback
+scripts/            build_dataset.py (dipakai CI), blind_ab.py (penilaian buta)
+kaggle/             kernel training yang dipush otomatis ke Kaggle
+serve/              docker-compose VPS: llama.cpp server + gateway + Cloudflare Tunnel
+eval/results/       hasil evaluasi per versi
+docs/               roadmap, automation, setup VPS, catatan eksperimen, template model card
+tests/              unit test (CPU, tanpa GPU)
+```
+
+## Mulai cepat (laptop)
 
 ```bash
 pip install -e ".[dev]"
+pytest
+
+# Siapkan data
+lauca prep data/seed/seed.jsonl
+
+# Baseline: jalankan llama.cpp server dengan model dasar, lalu evaluasi
+llama-server -hf unsloth/Qwen3-1.7B-GGUF:Q4_K_M --jinja --reasoning-budget 0 -c 2048 --port 8080
+lauca eval --base-url http://127.0.0.1:8080 --out eval/results/baseline.json
+
+# Bandingkan dua hasil
+lauca gate --candidate eval/results/run1.json --current eval/results/baseline.json
 ```
 
-### Run the example
+## Deploy ke VPS
 
-```bash
-python examples/train_mlp_moons.py
-```
+Lihat [docs/vps-setup.md](docs/vps-setup.md) (VPS NAT 2 vCPU / 2 GB, domain `aryaseptian.my.id`).
 
-### Minimal code example
+## Roadmap
 
-```python
-from laucaa import Sequential, Linear, ReLU, make_moons, DataLoader, fit
+Lihat [docs/roadmap.md](docs/roadmap.md). Ringkas: Lauca 1.0 (teks) → 1.5 (DPO dari feedback) → 2.0 VL.
 
-X, y = make_moons(n_samples=300, noise=0.1, random_state=0)
-model = Sequential(
-    Linear(2, 32),
-    ReLU(),
-    Linear(32, 2),
-)
-loader = DataLoader(X, y, batch_size=32, random_state=0)
-history = fit(model, loader, epochs=30, lr=0.05, verbose=True)
-```
+## Lisensi
 
-## Project Structure
-
-```
-Laucaa/
-├── laucaa/
-│   ├── core/          # Tensor helpers & initializers
-│   ├── nn/            # Modules and losses
-│   ├── optim/         # Optimizers
-│   ├── data/          # Dataset utilities & DataLoader
-│   └── utils/         # Training helpers
-├── examples/          # Runnable examples
-├── tests/             # Unit and mathematical tests
-├── docs/              # Architecture & design notes
-├── .github/workflows/ # CI
-└── pyproject.toml
-```
-
-## Design Philosophy
-
-1. **Transparency first** — Prefer explicit, readable code over clever abstractions.
-2. **Mathematical correctness** — Forward and backward passes are verified against finite differences where applicable.
-3. **Resource-aware** — Everything remains usable on modest hardware (Intel i3-class CPU, 16 GB RAM, integrated graphics).
-4. **Educational value** — Implementations are written so a reader can understand the mathematics and computation graph.
-5. **Extensible foundation** — Clean module boundaries for future work.
-6. **Zero external cost** — No paid APIs, no mandatory cloud services.
-
-## Testing
-
-```bash
-pip install -e ".[dev]"
-pytest tests/ -v
-```
-
-CI runs the full suite on Python 3.10 and 3.13 on every push and pull request to `main`.
-
-## Current Limitations
-
-- Manual differentiation only (no automatic differentiation engine yet)
-- No convolutional, recurrent, or attention layers
-- No model serialization
-- Synthetic / small datasets only
-- Single-device CPU execution
-
-## License
-
-MIT License. See `LICENSE` for details.
-
----
-
-**Laucaa** is a living atelier — a place to think clearly about how intelligence is computed, one transparent layer at a time.
+Kode: MIT. Bobot model mengikuti lisensi base model (Apache-2.0 untuk Qwen3) dan lisensi dataset.
