@@ -83,26 +83,57 @@ class SGD:
             "momentum": np.array(self.momentum),
             "weight_decay": np.array(self.weight_decay),
             "decay_on_bias": np.array(int(self.decay_on_bias)),
+            "n_params": np.array(len(self.parameters)),
         }
         for i, v in enumerate(self.velocities):
             sd[f"velocity_{i}"] = v.copy()
         return sd
 
-    def load_state_dict(self, state: Dict[str, np.ndarray]) -> None:
-        if "lr" in state:
-            self.lr = float(state["lr"])
-        if "momentum" in state:
-            self.momentum = float(state["momentum"])
-        if "weight_decay" in state:
-            self.weight_decay = float(state["weight_decay"])
+    def load_state_dict(self, state: Dict[str, np.ndarray], strict: bool = True) -> None:
+        """
+        Restore optimizer state.
+
+        When strict=True (default):
+        - n_params must match
+        - every velocity_i key must be present and correctly shaped
+        - unknown keys raise
+        """
+        if "n_params" in state:
+            n = int(state["n_params"])
+            if n != len(self.parameters):
+                raise ValueError(
+                    f"optimizer parameter count mismatch: checkpoint has {n}, "
+                    f"current optimizer has {len(self.parameters)}"
+                )
+        elif strict:
+            raise ValueError("state_dict missing required key 'n_params'")
+
+        expected_vel = {f"velocity_{i}" for i in range(len(self.velocities))}
+        present_vel = {k for k in state if k.startswith("velocity_")}
+        if strict:
+            missing = expected_vel - present_vel
+            extra = present_vel - expected_vel
+            if missing:
+                raise ValueError(f"state_dict missing velocity keys: {sorted(missing)}")
+            if extra:
+                raise ValueError(f"state_dict has unexpected velocity keys: {sorted(extra)}")
+
+        for attr in ("lr", "momentum", "weight_decay"):
+            if attr in state:
+                setattr(self, attr, float(state[attr]))
+            elif strict:
+                raise ValueError(f"state_dict missing required key '{attr}'")
         if "decay_on_bias" in state:
             self.decay_on_bias = bool(int(state["decay_on_bias"]))
+        elif strict:
+            raise ValueError("state_dict missing required key 'decay_on_bias'")
+
         for i in range(len(self.velocities)):
             key = f"velocity_{i}"
             if key in state:
                 if state[key].shape != self.velocities[i].shape:
                     raise ValueError(
-                        f"velocity_{i} shape mismatch: got {state[key].shape}, "
+                        f"{key} shape mismatch: got {state[key].shape}, "
                         f"expected {self.velocities[i].shape}"
                     )
                 self.velocities[i] = np.array(state[key], copy=True)
@@ -184,20 +215,59 @@ class Adam:
             "weight_decay": np.array(self.weight_decay),
             "decay_on_bias": np.array(int(self.decay_on_bias)),
             "t": np.array(self.t),
+            "n_params": np.array(len(self.parameters)),
         }
         for i, (m, v) in enumerate(zip(self.m, self.v)):
             sd[f"m_{i}"] = m.copy()
             sd[f"v_{i}"] = v.copy()
         return sd
 
-    def load_state_dict(self, state: Dict[str, np.ndarray]) -> None:
+    def load_state_dict(self, state: Dict[str, np.ndarray], strict: bool = True) -> None:
+        """
+        Restore optimizer state.
+
+        When strict=True (default):
+        - n_params must match
+        - every m_i / v_i key must be present and correctly shaped
+        - required scalar keys must be present
+        """
+        if "n_params" in state:
+            n = int(state["n_params"])
+            if n != len(self.parameters):
+                raise ValueError(
+                    f"optimizer parameter count mismatch: checkpoint has {n}, "
+                    f"current optimizer has {len(self.parameters)}"
+                )
+        elif strict:
+            raise ValueError("state_dict missing required key 'n_params'")
+
+        expected = set()
+        for i in range(len(self.m)):
+            expected.add(f"m_{i}")
+            expected.add(f"v_{i}")
+        present = {k for k in state if k.startswith("m_") or k.startswith("v_")}
+        if strict:
+            missing = expected - present
+            extra = present - expected
+            if missing:
+                raise ValueError(f"state_dict missing moment keys: {sorted(missing)}")
+            if extra:
+                raise ValueError(f"state_dict has unexpected moment keys: {sorted(extra)}")
+
         for attr in ("lr", "beta1", "beta2", "eps", "weight_decay"):
             if attr in state:
                 setattr(self, attr, float(state[attr]))
+            elif strict:
+                raise ValueError(f"state_dict missing required key '{attr}'")
         if "decay_on_bias" in state:
             self.decay_on_bias = bool(int(state["decay_on_bias"]))
+        elif strict:
+            raise ValueError("state_dict missing required key 'decay_on_bias'")
         if "t" in state:
             self.t = int(state["t"])
+        elif strict:
+            raise ValueError("state_dict missing required key 't'")
+
         for i in range(len(self.m)):
             for prefix, store in (("m_", self.m), ("v_", self.v)):
                 key = f"{prefix}{i}"
