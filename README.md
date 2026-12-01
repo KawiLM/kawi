@@ -1,34 +1,35 @@
 # Kawi
 
-Model bahasa AI untuk software engineering dan computer engineering, dibangun dari nol:
-autograd, arsitektur, tokenizer, dataset, pretraining, SFT, dan evaluasinya semuanya
-ada di repo ini. Kelanjutan dari proyek [Lauca](https://github.com/aryasep-a/Lauca);
-paket kode masih bernama `lauca` dan akan dimigrasi bertahap ke `kawi`.
+An AI language model for software engineering and computer engineering, built from
+scratch: the autograd engine, architecture, tokenizer, dataset pipeline, pretraining,
+SFT, and evaluation all live in this repo. A continuation of
+[Lauca](https://github.com/aryasep-a/Lauca); the code package is still named `lauca`
+and will be migrated to `kawi` in stages.
 
-## Prinsip
+## Principles
 
-- Tanpa bobot pretrained, tanpa API AI pihak ketiga, tanpa distilasi.
-- Data hanya dari sumber berlisensi jelas, hasil eksekusi program, atau buatan model
-  sendiri yang lolos unit test.
-- Setiap kemampuan baru harus lolos gerbang evaluasi yang terukur; benchmark
-  didekontaminasi dari data latih.
+- No pretrained weights, no third-party AI APIs, no distillation.
+- Training data only from clearly licensed sources, program execution, or the model's
+  own output that passes unit tests.
+- Every new capability must pass a measurable evaluation gate; benchmarks are
+  decontaminated from training data.
 
-## Rencana Model
+## Planned Model
 
-Model pertama, Kawi-100M: decoder-only gaya Llama (RMSNorm, RoPE, SwiGLU, GQA),
-100 juta parameter, konteks 2048, tokenizer BPE 32k buatan sendiri.
-Target HumanEval pass@1 beberapa persen — realistis untuk ukuran ini.
-Rencana lengkap dan tahapan: [docs/PLAN.md](docs/PLAN.md), [docs/roadmap.md](docs/roadmap.md).
+The first model, Kawi-100M: a Llama-style decoder-only transformer (RMSNorm, RoPE,
+SwiGLU, GQA), 100 million parameters, 2048-token context, a self-trained 32k BPE
+tokenizer. Target HumanEval pass@1 is a few percent — realistic at this size.
+Full plan and roadmap: [docs/PLAN.md](docs/PLAN.md), [docs/roadmap.md](docs/roadmap.md).
 
-## Coba
+## Try It
 
-Pipeline lengkap di CPU, sekitar dua menit:
+The full pipeline on CPU, about two minutes:
 
 ```bash
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -e ".[dev,hub]"
 
-# korpus mini untuk demo
+# tiny demo corpus
 python -c "import sys,json; sys.path.insert(0,'tests'); from conftest import make_corpus, make_code; \
 open('corpus.jsonl','w').write(''.join(json.dumps({'text':d})+'\n' for d in make_corpus(1500,1))); \
 open('code.jsonl','w').write(''.join(json.dumps({'text':d})+'\n' for d in make_code(600,1)))"
@@ -43,29 +44,29 @@ lauca generate --ckpt artifacts/tiny/run/best.pt --tokenizer artifacts/tiny/toke
                --prompt "def add(a, b):" --suffix "    return c"
 ```
 
-Untuk test:
+Run the tests:
 
 ```bash
 pip install -e ".[dev]"
 pytest
 ```
 
-## Struktur
+## Structure
 
 ```
 src/lauca/
-  scratch/        autograd NumPy dari nol, gradien diuji identik dengan PyTorch
-  model/          arsitektur produksi + generate dengan KV cache
-  tokenizer.py    BPE 32k, 24 token spesial, template chat
-  data/           pembersihan, FIM, dekontaminasi, shard uint16
-  train.py        pretraining/SFT: fp16, DDP, resume, batas waktu
-  eval/           bpb per sumber, HumanEval/MBPP, MMLU, gerbang rilis
-  export.py       ekspor ke format Hugging Face Llama
-configs/          lauca-tiny, lauca-20m (ablasi), lauca-100m, lauca-100m-sft
-kaggle/           kernel prepare (CPU) dan pretrain (2x T4)
+  scratch/        from-scratch NumPy autograd, gradients tested identical to PyTorch
+  model/          production architecture + generate with KV cache
+  tokenizer.py    32k BPE, 24 special tokens, chat template
+  data/           cleaning, FIM, benchmark decontamination, uint16 shards
+  train.py        pretraining/SFT: fp16, DDP, resume, time budget
+  eval/           bpb per source, HumanEval/MBPP, MMLU, release gate
+  export.py       export to Hugging Face Llama format
+configs/          lauca-tiny, lauca-20m (ablation), lauca-100m, lauca-100m-sft
+kaggle/           prepare (CPU) and pretrain (2x T4) kernels
 docs/             PLAN, roadmap, architecture, evaluation, setup
 ```
 
-## Lisensi
+## License
 
-Kode: MIT. Bobot model (setelah dirilis): Apache-2.0.
+Code: MIT. Model weights (once released): Apache-2.0.
