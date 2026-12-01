@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from laucaa.nn.modules import Linear, ReLU, Sigmoid, Tanh, Softmax, Sequential, Parameter
+from laucaa.nn.modules import Linear, ReLU, Sigmoid, Tanh, Softmax, Dropout, Sequential, Parameter
 from laucaa.nn.losses import CrossEntropyLoss, MSELoss
 from laucaa.optim.optimizers import SGD, Adam
 from laucaa.data.datasets import make_moons, make_classification, DataLoader
@@ -425,10 +425,6 @@ def test_metric_aggregation_exact():
 
 
 def test_train_one_epoch_metric_aggregation_exact():
-    """
-    Deterministic verification that train_one_epoch uses sample-weighted
-    aggregation (final smaller batch is not over-weighted).
-    """
     X = np.zeros((5, 2), dtype=np.float32)
     y = np.array([0, 0, 1, 1, 0], dtype=np.int64)
 
@@ -469,11 +465,6 @@ def test_train_one_epoch_metric_aggregation_exact():
 
 
 def test_full_experiment_reproducibility():
-    """
-    Two independent runs that share the same local RNGs for
-    initialization, data generation and shuffling must produce
-    identical nonzero initial parameters and identical training histories.
-    """
     def build_and_train(seed_init: int, seed_data: int, seed_loader: int):
         rng_init = np.random.default_rng(seed_init)
         X, y = make_moons(n_samples=60, noise=0.1, random_state=seed_data)
@@ -493,7 +484,7 @@ def test_full_experiment_reproducibility():
 
     for i, (a, b) in enumerate(zip(init1, init2)):
         np.testing.assert_array_equal(a, b)
-        if a.ndim == 2:  # weight matrix
+        if a.ndim == 2:
             assert not np.allclose(a, 0.0), "weight initialization must not be all zeros"
 
     for a, b in zip(final1, final2):
@@ -503,7 +494,6 @@ def test_full_experiment_reproducibility():
 
 
 def test_initialization_does_not_touch_global_rng():
-    """Linear(..., rng=...) must leave the global NumPy RNG state unchanged."""
     np.random.seed(12345)
     state_before = np.random.get_state()
     rng = np.random.default_rng(99)
@@ -525,3 +515,122 @@ def test_end_to_end_training():
 def test_sequential_empty():
     with pytest.raises(ValueError):
         Sequential()
+
+
+# ---------------------------------------------------------------------------
+# Dropout
+# ---------------------------------------------------------------------------
+
+def test_dropout_train_vs_eval():
+    rng = np.random.default_rng(0)
+    drop = Dropout(p=0.5, rng=rng)
+    x = np.ones((32, 16), dtype=np.float32)
+
+    drop.train()
+    out_train = drop(x)
+    assert out_train.shape == x.shape
+    assert np.any(out_train == 0.0)
+    nonzero = out_train[out_train != 0]
+    np.testing.assert_allclose(nonzero, 2.0, atol=1e-6)
+
+    drop.eval()
+    out_eval = drop(x)
+    np.testing.assert_array_equal(out_eval, x)
+
+
+def test_dropout_backward():
+    rng = np.random.default_rng(1)
+    drop = Dropout(p=0.5, rng=rng)
+    x = np.random.randn(8, 4).astype(np.float32)
+    drop.train()
+    out = drop.forward(x)
+    upstream = np.ones_like(out)
+    grad = drop.backward(upstream)
+    mask = drop._cache["mask"]
+    np.testing.assert_allclose(grad, mask)
+
+
+def test_dropout_invalid_p():
+    with pytest.raises(ValueError):
+        Dropout(p=0.0)
+    with pytest.raises(ValueError):
+        Dropout(p=1.5)
+    with pytest.raises(ValueError):
+        Dropout(p=-0.1)
+
+
+# ---------------------------------------------------------------------------
+# state_dict / checkpoint
+# ---------------------------------------------------------------------------
+
+def test_linear_state_dict_roundtrip():
+    rng = np.random.default_rng(0)
+    layer = Linear(3, 2, rng=rng)
+    sd = layer.state_dict()
+    assert "weight" in sd and "bias" in sd
+    original_w = layer.weight.data.copy()
+    layer.weight.data += 1.0
+    layer.load_state_dict(sd)
+    np.testing.assert_array_equal(layer.weight.data, original_w)
+
+
+def test_sequential_state_dict_roundtrip():
+    rng = np.random.default_rng(7)
+    model = Sequential(
+        Linear(4, 8, rng=rng),
+        ReLU(),
+        Dropout(0.5, rng=rng),
+        Linear(8, 2, rng=rng),
+    )
+    sd = model.state_dict()
+    assert "0.weight" in sd and "0.bias" in sd
+    assert "3.weight" in sd and "3.bias" in sd
+    assert not any(k.startswith("1.") for k in sd)
+    assert not any(k.startswith("2.") for k in sd)
+
+    for p in model.parameters():
+        p.data += 10.0
+    model.load_state_dict(sd)
+
+    rng2 = np.random.default_rng(99)
+    model2 = Sequential(
+        Linear(4, 8, rng=rng2),
+        ReLU(),
+        Dropout(0.5),
+        Linear(8, 2, rng=rng2),
+    )
+    model2.load_state_dict(sd)
+    for a, b in zip(model.parameters(), model2.parameters()):
+        np.testing.assert_array_equal(a.data, b.data)
+
+
+def test_save_load_checkpoint(tmp_path):
+    from laucaa.utils.checkpoint import save_checkpoint, load_checkpoint
+    rng = np.random.default_rng(3)
+    model = Sequential(Linear(2, 4, rng=rng), ReLU(), Linear(4, 2, rng=rng))
+    path = str(tmp_path / "ckpt")
+    save_checkpoint(path, model, epoch=5, extra={"note": "test"})
+    model2 = Sequential(Linear(2, 4), ReLU(), Linear(4, 2))
+    payload = load_checkpoint(path, model2)
+    assert payload["epoch"] == 5
+    assert payload["extra"]["note"] == "test"
+    for a, b in zip(model.parameters(), model2.parameters()):
+        np.testing.assert_array_equal(a.data, b.data)
+
+
+# ---------------------------------------------------------------------------
+# Weight decay
+# ---------------------------------------------------------------------------
+
+def test_sgd_weight_decay_reduces_magnitude():
+    """With zero gradient, weight decay alone should shrink parameters."""
+    layer = Linear(2, 2)
+    layer.weight.data = np.ones((2, 2), dtype=np.float32)
+    layer.bias.data = np.ones(2, dtype=np.float32)
+    layer.weight.grad = np.zeros_like(layer.weight.data)
+    layer.bias.grad = np.zeros_like(layer.bias.data)
+    opt = SGD(layer.parameters(), lr=0.1, weight_decay=0.5)
+    opt.step()
+    expected = 1.0 * (1.0 - 0.1 * 0.5)
+    np.testing.assert_allclose(layer.weight.data, expected, atol=1e-6)
+    np.testing.assert_allclose(layer.bias.data, expected, atol=1e-6)
