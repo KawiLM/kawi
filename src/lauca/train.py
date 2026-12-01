@@ -115,12 +115,22 @@ class SFTLoader:
         return x, y
 
 
-def save_checkpoint(path: Path, model, optimizer, scaler, step: int, mcfg: LaucaConfig, tcfg: TrainConfig, extra=None):
+def save_checkpoint(path: Path, model, optimizer, scaler, step: int, mcfg: LaucaConfig, tcfg: TrainConfig, extra=None,
+                    half_weights: bool = False):
+    """Simpan checkpoint secara atomik (tmp + os.replace).
+
+    `half_weights=True` menyimpan bobot model dalam fp16 (hemat ~50% disk) — dipakai untuk
+    `best.pt` yang hanya dibaca untuk eval/SFT, bukan resume. Resume memakai `ckpt.pt`
+    yang tetap fp32 supaya kelanjutan training identik bit-per-bit.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
+    sd = model.state_dict()
+    if half_weights:
+        sd = {k: v.half() if v.is_floating_point() else v for k, v in sd.items()}
     tmp = path.with_suffix(".tmp")
     torch.save(
         {
-            "model": model.state_dict(),
+            "model": sd,
             "optimizer": optimizer.state_dict() if optimizer else None,
             "scaler": scaler.state_dict() if scaler else None,
             "step": step,
@@ -272,7 +282,8 @@ def train(mcfg: LaucaConfig, tc: TrainConfig, resume: bool = False) -> dict:
             log.flush()
             if last_val < best_val:
                 best_val = last_val
-                save_checkpoint(out / "best.pt", raw_model, None, None, step, mcfg, tc, {"val_loss": last_val})
+                save_checkpoint(out / "best.pt", raw_model, None, None, step, mcfg, tc, {"val_loss": last_val},
+                                half_weights=True)
         if step % tc.save_every == 0:
             _save()
         # keputusan berhenti harus sama di semua rank, kalau tidak DDP akan macet di all-reduce
@@ -290,8 +301,16 @@ def train(mcfg: LaucaConfig, tc: TrainConfig, resume: bool = False) -> dict:
             break
 
     _save()
+    # Eval final ketika berhenti di luar jadwal (batas waktu / NaN) supaya val loss
+    # sesi terakhir tetap tercatat di summary, tidak hilang bersama checkpoint.
+    if val_loader is not None and master and stop_reason != "max_steps":
+        last_val = evaluate(raw_model, val_loader, tc.micro_batch, tc.eval_tokens, device, ctx)
+        if math.isfinite(last_val) and last_val < best_val:
+            best_val = last_val
+            save_checkpoint(out / "best.pt", raw_model, None, None, step, mcfg, tc, {"val_loss": last_val},
+                            half_weights=True)
     if tc.mode == "sft" and master:
-        save_checkpoint(out / "best.pt", raw_model, None, None, step, mcfg, tc, {})
+        save_checkpoint(out / "best.pt", raw_model, None, None, step, mcfg, tc, {}, half_weights=True)
     if log:
         log.close()
     if ddp:

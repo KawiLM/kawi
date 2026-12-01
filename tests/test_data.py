@@ -50,3 +50,54 @@ def test_contamination():
     train = [_r("Kenapa langit berwarna biru pada siang hari?"), _r("Resep nasi goreng")]
     hits = find_contamination(train, golden)
     assert [(i, g) for i, g, _ in hits] == [(0, "g1")]
+
+
+def test_decontaminator_catches_benchmark_leak():
+    """Dokumen latih yang menyalin 13-gram dari soal benchmark harus terdeteksi."""
+    from lauca.data.code import Decontaminator
+
+    bench = (
+        "def add(a, b):\n"
+        "    return a + b\n"
+        "assert add(1, 2) == 3\n"
+        "assert add(10, 20) == 30\n"
+        "assert add(-1, 1) == 0\n"
+        "assert add(0, 0) == 0\n"
+    )
+    dec = Decontaminator([bench])
+    bocor = (
+        "Penjelasan soal: def add(a, b):\n"
+        "    return a + b\n"
+        "assert add(1, 2) == 3\n"
+        "assert add(10, 20) == 30\n"
+        "assert add(-1, 1) == 0\n"
+        "assert add(0, 0) == 0\n"
+        "dengan pembahasan lengkap."
+    )
+    bersih = "Resep rendang padang asli dengan santan kental dan daun jeruk yang harum."
+    assert len(dec) > 0
+    assert dec.is_contaminated(bocor)
+    assert not dec.is_contaminated(bersih)
+
+
+def test_iter_clean_docs_drops_contaminated():
+    from lauca.data.code import Decontaminator
+    from lauca.data.shards import iter_clean_docs
+
+    bench = (
+        "def mul(a, b):\n"
+        "    hasil = a * b\n"
+        "    return hasil\n"
+        "assert mul(2, 3) == 6\n"
+        "assert mul(4, 5) == 20\n"
+        "assert mul(0, 9) == 0\n"
+    )
+    dec = Decontaminator([bench])
+    docs = [
+        {"text": bench + " Jawaban benchmark lengkap di bawah ini tanpa perubahan."},
+        {"text": "Panduan memasak soto ayam lamongan dengan koya kedelai dan jeruk nipis segar."},
+    ]
+    stats = {}
+    out = list(iter_clean_docs(docs, min_chars=20, require_indonesian=False, stats=stats, decontam=dec))
+    assert len(out) == 1 and "soto" in out[0]["text"]
+    assert stats.get("kontaminasi") == 1

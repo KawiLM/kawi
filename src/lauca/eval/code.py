@@ -41,30 +41,39 @@ def truncate(text: str, stops: tuple[str, ...]) -> str:
     return text[:cut]
 
 
-def _limits(timeout: float):  # pragma: no cover - dijalankan di proses anak
-    import resource
-
-    mem = 1 << 30
-    resource.setrlimit(resource.RLIMIT_AS, (mem, mem))
-    resource.setrlimit(resource.RLIMIT_CPU, (int(timeout) + 1, int(timeout) + 1))
-    resource.setrlimit(resource.RLIMIT_FSIZE, (10 << 20, 10 << 20))
-    os.setsid()
+# Launcher untuk proses anak: set rlimit lalu exec program target.
+# Dipisah dari `preexec_fn` karena preexec_fn tidak aman dipanggil dari
+# proses multi-thread (ThreadPoolExecutor di evaluate_code) dan bisa deadlock.
+_LAUNCHER = (
+    "import os, resource, sys\n"
+    "timeout = int(float(sys.argv[1])) + 1\n"
+    "resource.setrlimit(resource.RLIMIT_AS, (1 << 30, 1 << 30))\n"
+    "resource.setrlimit(resource.RLIMIT_CPU, (timeout, timeout))\n"
+    "resource.setrlimit(resource.RLIMIT_FSIZE, (10 << 20, 10 << 20))\n"
+    "os.setsid()\n"
+    "os.execv(sys.executable, [sys.executable, '-I', '-B', sys.argv[2]])\n"
+)
 
 
 def run_program(code: str, timeout: float = 5.0) -> dict:
-    """Jalankan program di direktori sementara. Lolos jika exit code 0 dalam batas waktu."""
+    """Jalankan program di direktori sementara. Lolos jika exit code 0 dalam batas waktu.
+
+    Limit memori/CPU/ukuran file diset oleh `_LAUNCHER` di proses anak (thread-safe),
+    bukan lewat `preexec_fn` yang tidak boleh dipakai dari thread."""
     with tempfile.TemporaryDirectory() as d:
         f = Path(d) / "prog.py"
         f.write_text(code, encoding="utf-8")
         env = {"PATH": "/usr/bin:/bin", "PYTHONHASHSEED": "0", "HOME": d}
         try:
             r = subprocess.run(
-                [sys.executable, "-I", "-B", str(f)], cwd=d, env=env, capture_output=True, timeout=timeout,
-                preexec_fn=(lambda: _limits(timeout)) if os.name == "posix" else None,
+                [sys.executable, "-I", "-B", "-c", _LAUNCHER, str(timeout), str(f)],
+                cwd=d, env=env, capture_output=True, timeout=timeout,
             )
             return {"passed": r.returncode == 0, "error": r.stderr.decode(errors="replace")[-300:]}
         except subprocess.TimeoutExpired:
             return {"passed": False, "error": "timeout"}
+        except MemoryError:
+            return {"passed": False, "error": "memory limit"}
 
 
 def load_tasks(name: str, limit: int | None = None) -> list[dict]:

@@ -1,6 +1,22 @@
 # Changelog
 
-## [Unreleased] - 0.3.0.dev0
+## [Unreleased] - 0.3.1.dev0
+
+### Diperbaiki
+- `lauca eval-code`: batas memori/CPU proses anak kini diset oleh launcher `exec` di
+  proses anak, bukan `preexec_fn` — yang tidak aman dipanggil dari `ThreadPoolExecutor`
+  (risiko deadlock acak saat HumanEval/MBPP penuh).
+- `generate()`: validasi input eksplisit (bentuk `idx`, panjang prompt vs konteks).
+- Checkpoint `best.pt` kini disimpan fp16 (hemat ~50% disk di Kaggle); `ckpt.pt` tetap
+  fp32 supaya resume training identik bit-per-bit.
+- Eval final kini tetap dijalankan saat training berhenti karena batas waktu/NaN,
+  sehingga val loss sesi terakhir tidak hilang dari `summary.json`.
+- Dependensi diberi batas versi atas (`torch<3`, `tokenizers<1`, dst.) supaya CI dan
+  sesi Kaggle tidak tiba-tiba berubah numerik.
+
+### Ditambahkan
+- Test dekontaminasi: dokumen latih yang menyalin 13-gram benchmark harus ditolak
+  `iter_clean_docs` dan terhitung di `stats["kontaminasi"]`.
 
 ### Diubah
 - Arah Lauca: **General-Purpose Engineering Intelligence Model** untuk software engineering,

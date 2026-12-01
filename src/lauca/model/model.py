@@ -180,6 +180,12 @@ class Lauca(nn.Module):
         generator: torch.Generator | None = None,
     ) -> torch.Tensor:
         """Sampling dengan KV cache. `idx`: (1, T)."""
+        if idx.dim() != 2 or idx.shape[0] != 1:
+            raise ValueError(f"idx harus (1, T), dapat {tuple(idx.shape)}")
+        if idx.shape[1] > self.cfg.max_seq_len:
+            raise ValueError(
+                f"prompt {idx.shape[1]} token melebihi konteks {self.cfg.max_seq_len}; potong dulu prompt-nya"
+            )
         self.eval()
         kv = [[None, None] for _ in self.layers]
         logits, _ = self(idx, kv_caches=kv)
