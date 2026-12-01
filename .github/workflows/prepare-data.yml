@@ -1,5 +1,6 @@
 # Siapkan tokenizer + shard pretraining di Kaggle (CPU, gratis, tanpa kuota GPU).
-# Jalankan manual satu per satu: p00 (juga melatih tokenizer), lalu p01, p02.
+# Jalankan manual satu per satu (satu bagian = satu sesi). Sesi pertama juga melatih tokenizer.
+# Urutan disarankan: py-p00, code-p00, git-p00, en-p00, id-p00, lalu sisanya (lihat data/README.md).
 name: prepare-data
 
 on:
@@ -8,8 +9,8 @@ on:
       part:
         description: "Bagian korpus"
         type: choice
-        options: [p00, p01, p02]
-        default: p00
+        options: [py-p00, py-p01, code-p00, code-p01, git-p00, en-p00, en-p01, id-p00, id-p01, id-p02]
+        default: py-p00
 
 jobs:
   push-kernel:
@@ -17,7 +18,7 @@ jobs:
     env:
       KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
       KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
-      DATA_REPO: ${{ vars.LAUCA_DATA_REPO || 'aryasep-a/lauca-pretrain' }}
+      DATA_REPO: ${{ vars.LAUCA_DATA_REPO || 'aryasep-a/lauca-corpus' }}
     steps:
       - uses: actions/checkout@v4
       - name: Cek secrets

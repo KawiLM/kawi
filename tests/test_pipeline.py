@@ -59,7 +59,9 @@ def test_pretrain_resume_eval_export(tmp_path, shard_dir, tokenizer_dir):
         b = hf_model(x).logits
     assert torch.allclose(a, b, atol=1e-4), (a - b).abs().max()
     tok = transformers.AutoTokenizer.from_pretrained(hf)
-    msgs = [{"role": "user", "content": "Apa kabar?"}]
+    msgs = [{"role": "user", "content": "Apa kabar?"},
+            {"role": "assistant", "content": "Baik.", "reasoning": "Sapa balik."},
+            {"role": "user", "content": "def f(x):\n    return x"}]
     from lauca.tokenizer import LaucaTokenizer
 
     ids_ours, _ = LaucaTokenizer(tokenizer_dir).encode_chat(msgs, add_generation_prompt=True)

@@ -1,4 +1,4 @@
-# Lauca-100M-Instruct: SFT di atas checkpoint pretraining sendiri.
+# Lauca-100M-Instruct: SFT tugas software engineering (ID + EN) di atas checkpoint pretraining sendiri.
 model:
   vocab_size: auto
   dim: 768
@@ -6,7 +6,7 @@ model:
   n_heads: 12
   n_kv_heads: 4
   ffn_dim: 2048
-  max_seq_len: 1024
+  max_seq_len: 2048
   tie_embeddings: true
 train:
   mode: sft
@@ -14,8 +14,8 @@ train:
   tokenizer: artifacts/tokenizer
   init_from: artifacts/lauca-100m/best.pt
   out_dir: artifacts/lauca-100m-sft
-  micro_batch: 8
-  grad_accum: 8
+  micro_batch: 4
+  grad_accum: 16
   max_steps: 1500
   lr: 5.0e-5
   min_lr: 5.0e-6
@@ -25,5 +25,7 @@ train:
   log_every: 10
   max_minutes: 650
 gate:
-  max_drop: {indonesian_rate: 0.01, format_rate: 0.02, safety_rate: 0.0}
-  min_abs: {indonesian_rate: 0.9}
+  # golden set campuran ID/EN: indonesian_rate dihitung hanya pada prompt berbahasa Indonesia
+  max_drop: {indonesian_rate: 0.02, format_rate: 0.02, safety_rate: 0.0}
+  min_abs: {indonesian_rate: 0.8}
+  code_max_drop: {humaneval: 0.01, mbpp: 0.01}

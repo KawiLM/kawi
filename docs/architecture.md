@@ -16,8 +16,10 @@ ekspor sama dengan model asli (toleransi 1e-4) dan template chat-nya identik.
 
 ## Tokenizer
 
-BPE byte-level (pre-tokenizer GPT-2) 32.000 token, dilatih dari 400 ribu dokumen
-Wikipedia dan FineWeb-2 yang diselang-seling (bagian p00). Token spesial punya ID tetap:
+BPE byte-level (pre-tokenizer GPT-2) 32.000 token, dilatih dari 500 ribu dokumen campuran
+(~45% kode dari bagian `py`/`code`, ~25% Inggris, ~30% Indonesia). Normalisasi mode kode tidak
+menyentuh indentasi, jadi BPE belajar token untuk blok spasi/tab. Token spesial punya ID tetap
+dan sudah ada sejak pretraining supaya tahap berikutnya tidak perlu mengubah vocab:
 
 | ID | Token | Fungsi |
 |---|---|---|
@@ -26,17 +28,41 @@ Wikipedia dan FineWeb-2 yang diselang-seling (bagian p00). Token spesial punya I
 | 2 | `<\|eos\|>` | akhir dokumen (pretraining) |
 | 3-5 | `<\|system\|>` `<\|user\|>` `<\|assistant\|>` | peran chat |
 | 6 | `<\|end\|>` | akhir giliran chat (stop token instruct) |
+| 7-9 | `<\|fim_prefix\|>` `<\|fim_middle\|>` `<\|fim_suffix\|>` | fill-in-the-middle |
+| 10 | `<\|repo_name\|>` | metadata nama repo |
+| 11 | `<\|file_sep\|>` | pemisah path/file (konteks antarfile) |
+| 12-13 | `<\|think\|>` `<\|/think\|>` | blok penalaran (field `reasoning` di SFT) |
+| 14-15 | `<\|tool_call\|>` `<\|tool_result\|>` | interaksi alat (fase agen) |
+| 16-23 | `<\|reserved_0\|>` ... `<\|reserved_7\|>` | cadangan |
 
-Token chat sudah ada sejak pretraining supaya tahap SFT tidak perlu mengubah vocab.
+String token spesial yang muncul di dalam data mentah dihapus (`strip_special`), jadi data
+tidak bisa menyuntikkan token kontrol.
+
+### Format FIM
+
+Dokumen kode diubah ke FIM dengan peluang `fim_rate` (default 0,5), dipotong di dua titik acak
+tingkat karakter:
+
+- PSM: `<|fim_prefix|>awal<|fim_suffix|>akhir<|fim_middle|>tengah<|eos|>`
+- SPM: `<|fim_prefix|><|fim_suffix|>akhir<|fim_middle|>awal tengah<|eos|>`
+
+Saat inferensi: `lauca generate --prompt "awal" --suffix "akhir"`.
+
+## Campuran data
+
+`TokenLoader` mengambil sampel shard per sumber sesuai bobot `train.mix` di config
+(`py` 0,20, `code` 0,22, `git` 0,08, `en` 0,30, `id` 0,20). Nama sumber diambil dari prefiks
+nama bagian (`py-p00` -> `py`). Rincian sumber di [data/README.md](../data/README.md).
 
 ## Anggaran komputasi Lauca-100M
 
 | Item | Nilai |
 |---|---|
 | Parameter | 100.092.672 |
+| Konteks | 2048 token |
 | Token target | 10.000 step x 524.288 token = 5,24 miliar (~52 token/parameter) |
-| FLOP training (~6·N·D) | ~3,1 x 10^18 |
-| Batch | 8 seq x 1024 x 32 akumulasi x 2 GPU |
+| FLOP training (~6·N·D) | ~3,1 x 10^18 (belum termasuk attention, yang naik di konteks 2048) |
+| Batch | 4 seq x 2048 x 32 akumulasi x 2 GPU |
 | Sesi | 650 menit, 2x seminggu |
 
 Throughput nyata di 2x T4 belum diukur. Sesi pertama mencatat `tok_s` di `log.jsonl`;
@@ -47,11 +73,12 @@ lambat, turunkan `max_steps` (mis. 6.000 = 3,1 miliar token, masih di atas rasio
 Kalau ternyata kuota Kaggle menghitung T4x2 sebagai dua kali jam GPU, ubah jadwal
 `pretrain.yml` ke sekali seminggu.
 
+## Lauca-20M (ablasi)
+
+`configs/lauca-20m.yaml`: dim 384, 6 layer, 6 head (2 KV), konteks 1024, 21,73 juta parameter,
+3.000 step x 262.144 token (~0,8 miliar). Dipakai untuk menguji satu perubahan resep per sesi.
+
 ## Evaluasi
 
-- **bits-per-byte (bpb)** pada split val (1 dari 200 dokumen, deterministik). Tidak
-  tergantung ukuran vocab, jadi bisa membandingkan eksperimen tokenizer.
-- **Golden set** (`data/eval/golden.jsonl`) hanya berarti setelah SFT: bahasa Indonesia,
-  kepatuhan format, penolakan aman.
-- **Gerbang rilis** (`lauca gate`): bpb harus turun dibanding rilis sebelumnya; untuk instruct,
-  metrik golden tidak boleh turun melewati toleransi di config.
+Lihat [evaluation.md](evaluation.md): bpb per sumber, HumanEval/MBPP pass@k berbasis eksekusi,
+golden set SE, dan gerbang rilis (`lauca gate`) yang juga menolak rilis bila pass@1 turun.

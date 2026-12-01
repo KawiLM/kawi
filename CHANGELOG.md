@@ -1,6 +1,32 @@
 # Changelog
 
-## [Unreleased] - 0.2.0.dev0
+## [Unreleased] - 0.3.0.dev0
+
+### Diubah
+- Arah Lauca: **AI model untuk software engineering dan programming**, dibangun dari nol.
+  Bahasa manusia Indonesia + Inggris, Python + 12 bahasa pemrograman. Versi model bahasa
+  Indonesia murni ada di commit `ed5f2cf`.
+- Tokenizer: 24 token spesial (chat, FIM, `<|repo_name|>`, `<|file_sep|>`, `<|think|>`,
+  `<|tool_call|>`, cadangan); dilatih dari sampel 45% kode / 25% Inggris / 30% Indonesia.
+- Normalisasi teks punya mode kode yang mempertahankan indentasi.
+- Lauca-100M: konteks 2048, batch 4 x 32 akumulasi x 2 GPU; campuran data `mix` per sumber.
+- Golden set ditulis ulang: 28 prompt software engineering dwibahasa.
+- Repo HF baru: `aryasep-a/lauca-corpus`, `aryasep-a/lauca-100m-v2-ckpt`,
+  `aryasep-a/lauca-100m-instruct-v2-ckpt`.
+
+### Ditambahkan
+- `lauca.scratch`: autograd NumPy + transformer mini + Adam manual, diuji identik dengan PyTorch.
+- `lauca.data.code`: filter kualitas kode, metadata repo, FIM (PSM/SPM), dekontaminasi 13-gram.
+- `lauca.data.sources`: katalog bagian korpus (`py`, `code`, `git`, `en`, `id`).
+- `TokenLoader` dengan sampling berbobot per sumber.
+- `lauca eval-code`: HumanEval/MBPP pass@k dengan eksekusi di sandbox; gerbang rilis pass@1.
+- `lauca generate --suffix` (fill-in-the-middle); bpb per sumber di `lauca eval`.
+- Format SFT dengan field `reasoning`; spec format `code` dan `code:python`.
+- Config ablasi `lauca-20m`.
+- Dokumen: `PLAN.md` (identitas, visi, misi, prinsip, strategi), roadmap F0-F7,
+  `evaluation.md`, `foundations.md`.
+
+## 0.2.0.dev0
 
 ### Diubah
 - Lauca sekarang **model murni yang dilatih dari nol**, bukan produk/asisten hasil fine-tune.

@@ -1,12 +1,13 @@
 # Kernel Kaggle (GPU 2x T4): lanjutkan pretraining Lauca dari checkpoint terakhir.
 # Alur: unduh tokenizer + shard (HF Datasets) -> unduh checkpoint (HF model privat) ->
-#       torchrun train --resume (berhenti rapi sebelum 12 jam) -> eval bpb -> unggah checkpoint.
+#       torchrun train --resume (berhenti rapi sebelum 12 jam) -> eval bpb per sumber +
+#       HumanEval/MBPP (eksekusi unit test) -> unggah checkpoint.
 # Checkpoint juga diunggah tiap jam di latar belakang supaya tidak hilang kalau sesi putus.
 # Konstanta ditimpa workflow `pretrain.yml` lewat sed.
 REF = "main"  # LAUCA_REF
 CONFIG = "configs/lauca-100m.yaml"  # LAUCA_CONFIG
-DATA_REPO = "aryasep-a/lauca-pretrain"  # LAUCA_DATA_REPO
-CKPT_REPO = "aryasep-a/lauca-100m-ckpt"  # LAUCA_CKPT_REPO
+DATA_REPO = "aryasep-a/lauca-corpus"  # LAUCA_DATA_REPO
+CKPT_REPO = "aryasep-a/lauca-100m-v2-ckpt"  # LAUCA_CKPT_REPO
 UPLOAD_EVERY_MIN = 60
 
 import os
@@ -58,6 +59,12 @@ if (out / "summary.json").exists():
         print(f"pretraining sudah selesai di step {prev['step']}; tidak ada yang dijalankan")
         sys.exit(0)
 
+from lauca.data.shards import source_of  # noqa: E402
+
+have = {source_of(f, "train") for f in (data / "shards").glob("train_*.bin")}
+missing = [k for k, w in (cfg["train"].get("mix") or {}).items() if w > 0 and k not in have]
+if missing:
+    raise SystemExit(f"shard untuk sumber {missing} belum ada di {DATA_REPO}: jalankan workflow prepare-data dulu")
 cfg["train"]["data_dir"] = str(data / "shards")
 cfg["train"]["tokenizer"] = str(data / "tokenizer")
 run_cfg = Path(TMP) / "run.yaml"
@@ -97,6 +104,9 @@ print(json.dumps(summary, indent=2))
 if (out / "best.pt").exists():
     sh(f"lauca eval --ckpt {out}/best.pt --tokenizer {data}/tokenizer --data-dir {data}/shards "
        f"--max-tokens 2000000 --out {out}/eval.json")
+    # pass@1 greedy; model base dievaluasi sebagai autocomplete (prompt = signature + docstring)
+    sh(f"lauca eval-code --ckpt {out}/best.pt --tokenizer {data}/tokenizer --tasks humaneval,mbpp "
+       f"--out {out}/eval.json || true")
 upload(["ckpt.pt", "best.pt", "log.jsonl", "summary.json", "eval.json"],
        f"sesi selesai: step {summary['step']} ({summary['stop']}), val {summary['val_loss']}")
 Path("/kaggle/working").mkdir(exist_ok=True)

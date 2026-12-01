@@ -1,39 +1,85 @@
 # Roadmap Lauca
 
-Lauca dibangun sebagai model murni. Ukuran keberhasilan tiap tahap adalah angka evaluasi
-yang bisa diulang, bukan fitur aplikasi.
+Setiap fase punya **gerbang keluar**. Fase berikutnya hanya dimulai setelah gerbang fase
+sebelumnya lolos dan hasilnya dicatat (log, `eval.json`, model card). Alasan teknis tiap
+keputusan ada di [PLAN.md](PLAN.md).
 
-## Tahap 0: Data & tokenizer (minggu 1)
+## F0. Fondasi (selesai)
 
-- [ ] Isi secrets (lihat [setup.md](setup.md)).
-- [ ] Jalankan `prepare-data` p00: tokenizer 32k + shard Wikipedia/FineWeb-2 test.
-- [ ] Jalankan p01 dan p02 (FineWeb-2 train), cek `meta_p0*.json`: total token train >= 5 miliar.
-- [ ] Baca 50 dokumen acak dari shard (`tok.decode`) untuk memastikan pembersihan wajar.
+- [x] Autograd NumPy dari nol (`lauca.scratch`): Tensor, backprop, cross-entropy, RMSNorm
+- [x] Transformer mini + Adam manual; gradien diuji identik dengan PyTorch
+- [x] Transformer gaya Llama di PyTorch (`lauca.model`), ekspor ke HF/GGUF diuji
+- [x] Tokenizer BPE dengan 24 token spesial (chat, FIM, antarfile, penalaran, alat)
+- [x] Pipeline data kode: filter kualitas, metadata repo, FIM, dekontaminasi
+- [x] Eval eksekusi (`lauca eval-code`: HumanEval, MBPP, pass@k) + gerbang rilis
+- [x] Otomasi Kaggle + GitHub Actions + Hugging Face; CI smoke end-to-end
 
-## Tahap 1: Lauca-100M base (minggu 2-6)
+Gerbang: CI hijau, semua test lulus. **Lolos.**
 
-- [ ] Sesi pretraining pertama: catat `tok_s`, VRAM, dan loss. Hitung ulang estimasi minggu.
-- [ ] Pantau `val_loss` tiap 250 step di `log.jsonl` (HF `lauca-100m-ckpt`).
-- [ ] Rilis `v0.1.0` base saat pretraining selesai (workflow `release`, stage `base`).
+## F1. Data & tokenizer
 
-Indikator sehat: loss turun mulus tanpa lonjakan; `gnorm` stabil di bawah ~1 setelah warmup;
-contoh teks dari `lauca generate` makin koheren antar-checkpoint.
+- [ ] Terima Terms of Use StarCoderData di Hugging Face
+- [ ] Jalankan `prepare-data` per bagian, satu per satu: `py-p00` (melatih tokenizer) ->
+      `code-p00` -> `git-p00` -> `en-p00` -> `id-p00` -> sisanya
+- [ ] Catat fertility tokenizer (token per byte) per sumber dan per bahasa pemrograman
+- [ ] Catat statistik filter (berapa file dibuang per alasan) dan jumlah dokumen terdekontaminasi
+- [ ] Data card lengkap di repo `aryasep-a/lauca-corpus`
 
-## Tahap 2: Lauca-100M Instruct (minggu 7-9)
+Gerbang: >= 6 miliar token train tersedia di semua sumber `mix`; fertility kode Python
+<= 0,35 token/byte; tidak ada token spesial di dalam data.
 
-- [ ] Kumpulkan data instruksi berbahasa Indonesia berlisensi jelas (mis. subset Indonesia dari
-      dataset instruksi multibahasa terbuka) + 200-500 contoh buatan sendiri.
-- [ ] `lauca prep-sft` (dedup + buang yang mirip golden set) lalu SFT dengan
-      `configs/lauca-100m-sft.yaml`.
-- [ ] Perluas golden set dari 20 ke 100 prompt; rilis `v0.1.0` instruct.
+## F2. Ablasi Lauca-20M
 
-Ekspektasi realistis: model 100M bisa mengikuti format sederhana dan menjawab pendek, tetapi
-akan sering salah fakta. Itu wajar untuk ukurannya.
+- [ ] Baseline 20M dengan campuran default
+- [ ] FIM 0 vs 0,5 (bpb `py` kiri-ke-kanan tidak boleh lebih buruk)
+- [ ] Porsi Indonesia 10% / 20% / 30%
+- [ ] Annealing 10% akhir dengan data edukatif vs tanpa
 
-## Tahap 3: Eksperimen & skala (setelah tahap 2)
+Gerbang: resep final dipilih berdasarkan bpb per sumber, dicatat di `docs/experiments/`.
 
-- Ablasi kecil (model 20-30M, 1 sesi): vocab 16k vs 32k, konteks 512 vs 1024, rasio
-  Wikipedia/web. Bandingkan dengan bpb.
-- Lauca-300M (dim 1024, 24 layer) hanya jika 100M sudah selesai dan kurva loss menunjukkan
-  model masih kekurangan kapasitas. Butuh ~3x komputasi.
-- Perpanjang konteks ke 2048 dengan melanjutkan pretraining singkat dan `rope_theta` lebih besar.
+## F3. Lauca-100M base
+
+- [ ] Pretraining 10.000 step (~5,2 miliar token), 2 sesi Kaggle per minggu
+- [ ] Ukur `tok_s` sesi pertama, hitung ulang estimasi minggu
+- [ ] Eval tiap sesi: bpb per sumber, HumanEval & MBPP pass@1
+- [ ] Rilis `aryasep-a/lauca-100m` (safetensors + GGUF + model card)
+
+Gerbang (target jujur untuk 100M / 5B token): bpb turun stabil di semua sumber; HumanEval
+pass@1 >= 2%; MBPP pass@1 >= 3%; FIM menghasilkan kode yang ter-parse.
+
+## F4. Lauca-100M-Instruct (SFT)
+
+- [ ] Susun data SFT tanpa distilasi: CommitPackFT, MBPP train, APPS, CodeContests
+- [ ] Tulis 300-1000 contoh Indonesia sendiri (jelaskan kode, debugging, review, unit test),
+      sebagian dengan field `reasoning`
+- [ ] Bangun HumanEval-ID (terjemahan manual 164 docstring)
+- [ ] SFT + eval golden + eval kode
+
+Gerbang: `indonesian_rate` >= 0,8; `format_rate` naik dari base; HumanEval/MBPP tidak turun
+lebih dari 1 poin dari base.
+
+## F5. Belajar dari eksekusi
+
+- [ ] Putaran expert iteration: sampling -> jalankan test -> simpan yang lolos -> SFT ulang
+- [ ] Data prediksi output dari eksekusi fungsi korpus (gaya CRUXEval)
+- [ ] Eval CRUXEval dan MultiPL-E
+
+Gerbang: setiap putaran menaikkan pass@1 pada benchmark yang tidak dipakai latihan; berhenti
+saat kenaikan < 0,5 poin dua putaran berturut-turut.
+
+## F6. Skala
+
+- [ ] Ajukan TPU Research Cloud dengan hasil F3-F5 sebagai portofolio
+- [ ] Lauca-300M, konteks 4-8k, pretraining tingkat repo (`<|repo_name|>`, `<|file_sep|>`)
+- [ ] Eval CrossCodeEval (antarfile) dan SWE-bench Lite
+- [ ] Lauca-1B bila komputasi tersedia
+
+Gerbang: 300M mengungguli 100M di semua benchmark dengan resep yang sama.
+
+## F7. Agen (lapisan di atas model inti)
+
+- [ ] Format `<|tool_call|>` / `<|tool_result|>` untuk terminal, baca/tulis file, menjalankan test
+- [ ] Sandbox eksekusi aman untuk latihan dan evaluasi agen
+- [ ] Trajektori agen diverifikasi test, bukan disalin dari model lain
+
+Gerbang: menyelesaikan tugas multi-langkah di repo uji tanpa bantuan manusia.

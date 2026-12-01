@@ -9,7 +9,8 @@ import torch
 
 @torch.no_grad()
 def bits_per_byte(
-    model, tokenizer, loader, batch_size: int = 8, max_tokens: int = 1_000_000, device: str = "cpu"
+    model, tokenizer, loader, batch_size: int = 8, max_tokens: int = 1_000_000, device: str = "cpu",
+    source: str | None = None,
 ) -> dict:
     """Hitung loss rata-rata per token dan bits-per-byte pada shard val.
 
@@ -18,7 +19,7 @@ def bits_per_byte(
     """
     model.eval()
     nats, toks, nbytes = 0.0, 0, 0
-    for x, y in loader.sequential(batch_size, max_tokens):
+    for x, y in loader.sequential(batch_size, max_tokens, source=source):
         xt, yt = torch.from_numpy(x).to(device), torch.from_numpy(y).to(device)
         _, loss = model(xt, yt)
         nats += loss.item() * y.size

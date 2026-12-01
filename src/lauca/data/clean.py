@@ -6,6 +6,8 @@ import re
 import unicodedata
 from collections.abc import Iterable, Iterator
 
+from lauca.tokenizer import strip_special
+
 from .langid import is_indonesian
 
 _WS = re.compile(r"[ \t]+")
@@ -19,8 +21,16 @@ PII_PATTERNS = [
 ]
 
 
-def normalize_text(text: str) -> str:
-    text = unicodedata.normalize("NFC", text).replace("\r\n", "\n")
+def normalize_text(text: str, code: bool = False) -> str:
+    """Normalisasi Unicode + spasi.
+
+    `code=True` mempertahankan indentasi dan spasi di dalam baris (penting untuk Python, YAML,
+    Makefile); hanya spasi di akhir baris dan baris kosong berlebih yang dibuang.
+    """
+    text = unicodedata.normalize("NFC", text).replace("\r\n", "\n").replace("\r", "\n")
+    if code:
+        text = "\n".join(line.rstrip() for line in text.split("\n"))
+        return re.sub(r"\n{4,}", "\n\n\n", text).strip("\n")
     text = "\n".join(_WS.sub(" ", line).strip() for line in text.split("\n"))
     return _MANY_NL.sub("\n\n", text).strip()
 
@@ -59,7 +69,10 @@ def to_messages(record: dict, system: str | None = None) -> list[dict]:
     for m in msgs:
         if m.get("role") not in {"system", "user", "assistant"}:
             raise ValueError(f"role tidak valid: {m.get('role')!r}")
-        m["content"] = normalize_text(str(m.get("content", "")))
+        # jawaban sering berisi blok kode: indentasi harus tetap utuh
+        m["content"] = strip_special(normalize_text(str(m.get("content", "")), code=True))
+        if m.get("reasoning"):
+            m["reasoning"] = strip_special(normalize_text(str(m["reasoning"]), code=True))
 
     if system and msgs[0]["role"] != "system":
         msgs.insert(0, {"role": "system", "content": system})
@@ -89,7 +102,7 @@ def clean_records(
     system: str | None = None,
     min_chars: int = 2,
     max_chars: int = 8000,
-    require_indonesian: bool = True,
+    require_indonesian: bool = False,
     stats: dict | None = None,
 ) -> Iterator[dict]:
     """Normalisasi, scrub PII, dan buang contoh rusak. `stats` diisi alasan penolakan."""

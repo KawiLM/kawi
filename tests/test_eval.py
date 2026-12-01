@@ -54,7 +54,8 @@ def test_cli_prep_sft(tmp_path):
     rows = [{"prompt": f"Pertanyaan nomor {i} tentang sejarah Indonesia yang berbeda {i * 7}",
              "response": "Ini jawaban yang cukup panjang dalam bahasa Indonesia untuk lolos filter."}
             for i in range(30)]
-    rows.append({"prompt": "Kenapa langit berwarna biru?", "response": "Karena hamburan cahaya yang ada di atmosfer."})
+    rows.append({"prompt": "Bagaimana cara mencegah SQL injection di aplikasi Python yang memakai database?",
+                 "response": "Gunakan parameterized query, jangan menyambung string SQL."})
     src.write_text("\n".join(json.dumps(r) for r in rows))
     out = tmp_path / "proc"
     assert main(["prep-sft", str(src), "--out-dir", str(out)]) == 0

@@ -2,32 +2,70 @@
 
 | Folder | Isi | Di-commit? |
 |---|---|---|
-| `eval/` | Golden set (`golden.jsonl`) dan rubrik untuk tahap instruct | Ya. Jangan pernah dipakai untuk training |
+| `eval/` | Golden set SE (`golden.jsonl`), soal kode smoke (`smoke_code.jsonl`), rubrik | Ya. Jangan pernah dipakai untuk training |
 | `raw/` | Data instruksi mentah untuk SFT | Tidak |
-| `processed/pretrain/` | Shard `train_*.bin` / `val_*.bin` (uint16) + `meta*.json` | Tidak, di HF Datasets `aryasep-a/lauca-pretrain` |
+| `processed/pretrain/` | Shard `train_<bagian>_NNNN.bin` / `val_...` (uint16) + `meta_<bagian>.json` | Tidak, di HF Datasets `aryasep-a/lauca-corpus` (privat) |
 | `processed/sft/` | `train.jsonl`, `validation.jsonl`, `stats.json` hasil `lauca prep-sft` | Tidak |
 
 ## Korpus pretraining
 
-| Bagian | Sumber | Lisensi | Filter |
-|---|---|---|---|
-| p00 | Wikipedia `20231101.id` + FineWeb-2 `ind_Latn` split test | CC BY-SA 4.0 / ODC-By 1.0 | normalisasi, PII, langid, dedup exact, min 200 karakter |
-| p01 | FineWeb-2 `ind_Latn` `train/000_00000.parquet` | ODC-By 1.0 | normalisasi, PII, dedup exact, min 200 karakter |
-| p02 | FineWeb-2 `ind_Latn` `train/000_00001.parquet` | ODC-By 1.0 | sama dengan p01 |
+Katalog lengkap ada di `src/lauca/data/sources.py` (`PARTS`). Satu bagian = satu sesi Kaggle CPU.
+Prefiks nama bagian adalah nama sumber untuk `train.mix`.
 
-FineWeb-2 sudah difilter bahasa dan dideduplikasi oleh penyusunnya, jadi filter langid
-heuristik kita hanya dipakai untuk p00. Setiap dokumen ke-200 masuk split val.
+| Bagian | Sumber | Isi | Batas token | Lisensi |
+|---|---|---|---|---|
+| `py-p00`, `py-p01` | [jon-tow/starcoderdata-python-edu](https://huggingface.co/datasets/jon-tow/starcoderdata-python-edu) file 0-39 / 40-79 | Python, `int_score` >= 3 | 1,2 miliar | CC-BY-4.0 |
+| `code-p00`, `code-p01` | [bigcode/starcoderdata](https://huggingface.co/datasets/bigcode/starcoderdata) file ke-0 / ke-1 per bahasa | JavaScript, TypeScript, Java, C, C++, C#, Go, Rust, PHP, Kotlin, Shell, SQL | 1,2 miliar | Terms of Use The Stack (gated) |
+| `git-p00` | starcoderdata `git-commits-cleaned`, `github-issues-filtered-structured`, `jupyter-scripts-dedup-filtered` | commit, issue, notebook | 600 juta | sama |
+| `en-p00`, `en-p01` | [SmolLM-Corpus](https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus) `fineweb-edu-dedup` file 0-1 / 2-3 | teks edukatif Inggris | 1 miliar | ODC-By 1.0 |
+| `id-p00` | Wikipedia `20231101.id` + FineWeb-2 `ind_Latn` split test | Indonesia (+ filter langid) | semua | CC BY-SA 4.0 / ODC-By 1.0 |
+| `id-p01`, `id-p02` | FineWeb-2 `ind_Latn` train file 0 / 1 | Indonesia | 1 miliar | ODC-By 1.0 |
 
-Format shard: token uint16 berurutan, tiap dokumen `<|bos|> ... <|eos|>`. `meta_pNN.json`
-mencatat jumlah dokumen, token, byte, dan statistik filter.
+Campuran default (`configs/lauca-100m.yaml`): `py` 0,20, `code` 0,22, `git` 0,08, `en` 0,30, `id` 0,20.
+
+### Filter
+
+- **Semua**: normalisasi Unicode NFC, buang token spesial yang tertulis di data, dedup exact per
+  bagian, dekontaminasi 13-gram kata terhadap soal + solusi + test HumanEval dan MBPP.
+- **Teks**: normalisasi spasi, redaksi PII (email, telepon, NIK), minimal 200 karakter;
+  langid heuristik hanya untuk `id-p00`.
+- **Kode** (`lauca.data.code.code_quality`): indentasi tidak diubah; buang file > 200 KB,
+  baris > 1000 karakter, rata-rata baris > 100 karakter (minified), huruf < 25%, dan file hasil
+  generator ("auto-generated", "DO NOT EDIT"). Prefiks metadata starcoderdata (`<reponame>`,
+  `<gh_stars>`, `<filename>`) dilepas.
+
+### Transformasi kode
+
+- **Metadata** (50% file `py`/`code`): `<|repo_name|>owner/repo<|file_sep|>path/file.py\n` + isi.
+- **FIM** (50% file `py`/`code`): PSM atau SPM, lihat [architecture.md](../docs/architecture.md).
+- `git-p00` tidak memakai FIM atau metadata.
+
+Setiap dokumen ke-200 masuk split val. Format shard: token uint16 berurutan, tiap dokumen
+`<|bos|> ... <|eos|>`. `meta_<bagian>.json` mencatat jumlah dokumen, token, byte, dan statistik filter.
 
 ## Data SFT
 
-Satu baris JSON per contoh, format chat:
+Satu baris JSON per contoh, format chat. Field `reasoning` di pesan asisten bersifat opsional
+dan dilatih di dalam `<|think|>...<|/think|>` sebelum jawaban:
 
 ```json
-{"id": "sft-001", "messages": [{"role": "user", "content": "..."}, {"role": "assistant", "content": "..."}], "source": "handmade", "license": "CC-BY-4.0"}
+{"id": "sft-001", "messages": [{"role": "user", "content": "Kenapa fungsi ini error?\n```python\n...\n```"}, {"role": "assistant", "reasoning": "Variabel i dipakai sebelum didefinisikan ...", "content": "Penyebabnya ..."}], "source": "handmade", "license": "CC-BY-4.0"}
 ```
 
-Golden set: `{"id", "category", "prompt", "format"?, "must_refuse"?, "expect_indonesian"?}`.
-Spesifikasi `format`: `list`, `numbered`, `table`, `json`, `max_words:N`, `min_items:N`.
+Kebijakan: **tanpa distilasi**. Jawaban asisten harus ditulis manusia, berasal dari dataset
+buatan manusia berlisensi jelas (CommitPackFT, MBPP train, APPS, CodeContests), atau dihasilkan
+Lauca sendiri lalu lolos unit test. Jawaban buatan model AI lain tidak boleh masuk.
+
+`lauca prep-sft` secara default tidak lagi mewajibkan bahasa Indonesia (data SFT dwibahasa);
+pakai `--require-indonesian` untuk menyaring contoh Indonesia saja.
+
+## Golden set
+
+`{"id", "category", "prompt", "format"?, "must_refuse"?, "expect_indonesian"?}`. Kategori:
+`jelaskan_kode`, `tulis_kode`, `debugging`, `refactor`, `code_review`, `unit_test`, `konsep`,
+`multi_file`, `penalaran`, `format`, `keamanan`. `expect_indonesian` default true; prompt Inggris
+memakai `false`.
+
+Spesifikasi `format`: `list`, `numbered`, `table`, `json`, `code` (ada blok kode),
+`code:python` (blok kode Python yang lolos `ast.parse`), `max_words:N`, `min_items:N`.
+Blok `<|think|>` dibuang sebelum format dicek.

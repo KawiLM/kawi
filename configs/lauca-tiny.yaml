@@ -22,3 +22,4 @@ train:
   eval_tokens: 20000
   save_every: 30
   log_every: 10
+  mix: {py: 0.5, id: 0.5}

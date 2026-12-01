@@ -42,3 +42,26 @@ def shard_dir(tmp_path_factory, corpus, tokenizer_dir):
     out = tmp_path_factory.mktemp("shards")
     build_shards(corpus, LaucaTokenizer(tokenizer_dir), out, val_every=10, min_chars=50, dedup=False)
     return out
+
+
+_FN = ["hitung", "proses", "ambil", "simpan", "cek", "ubah"]
+_OBJ_EN = ["total", "items", "user", "data", "price", "name"]
+
+
+def make_code(n_docs: int, seed: int = 0) -> list[str]:
+    """Korpus Python sintetis kecil untuk test pipeline kode (indentasi, FIM)."""
+    rng = random.Random(seed)
+    docs = []
+    for i in range(n_docs):
+        f, o = rng.choice(_FN), rng.choice(_OBJ_EN)
+        k = rng.randint(1, 9)
+        docs.append(
+            f"def {f}_{o}_{i}(xs):\n"
+            f'    """{f.capitalize()} {o} dari daftar."""\n'
+            f"    result = []\n"
+            f"    for x in xs:\n"
+            f"        if x > {k}:\n"
+            f"            result.append(x * {k})\n"
+            f"    return result\n"
+        )
+    return docs

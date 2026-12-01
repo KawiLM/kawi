@@ -23,7 +23,7 @@ def test_clean_records_filters_and_stats():
         {"messages": [{"role": "assistant", "content": "salah urutan"}]},
     ]
     stats = {}
-    out = list(clean_records(recs, stats=stats))
+    out = list(clean_records(recs, stats=stats, require_indonesian=True))
     assert len(out) == 1
     assert stats["bukan_indonesia"] == 1 and stats["skema_rusak"] == 1 and stats["urutan_role"] == 1
 

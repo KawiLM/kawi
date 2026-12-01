@@ -1,0 +1,2 @@
+{"task_id": "smoke/add", "prompt": "def add(a, b):\n    \"\"\"Return a + b.\"\"\"\n", "check": "\nassert add(2, 3) == 5\n"}
+{"task_id": "smoke/rev", "prompt": "def reverse(s):\n    \"\"\"Balik urutan karakter string s.\"\"\"\n", "check": "\nassert reverse('abc') == 'cba'\n"}

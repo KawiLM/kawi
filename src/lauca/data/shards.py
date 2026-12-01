@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -17,25 +18,52 @@ from .clean import normalize_text, scrub_pii
 from .langid import is_indonesian
 
 
+def _as_doc(x) -> dict:
+    return {"text": x} if isinstance(x, str) else dict(x)
+
+
 def iter_clean_docs(
-    texts: Iterable[str],
+    texts: Iterable,
     min_chars: int = 200,
     require_indonesian: bool = True,
     dedup: bool = True,
     stats: dict | None = None,
+    kind: str = "text",
+    decontam=None,
 ):
-    """Normalisasi, buang PII, filter bahasa & panjang, dedup exact (hash)."""
+    """Normalisasi, filter, dedup exact (hash), dekontaminasi benchmark.
+
+    Input: string atau dict {"text", "repo"?, "path"?}. Output: dict dengan kunci yang sama.
+    `kind="text"`: buang PII + filter bahasa (opsional). `kind="code"`: indentasi dipertahankan,
+    filter kualitas kode (lihat `lauca.data.code.code_quality`), tanpa filter bahasa.
+    """
+    from lauca.tokenizer import strip_special
+
+    from .code import code_quality
+
+    if kind not in ("text", "code"):
+        raise ValueError(f"kind tidak dikenal: {kind}")
     seen: set[bytes] = set()
     st = stats if stats is not None else {}
     for k in ("in", "short", "lang", "dup", "out"):
         st.setdefault(k, 0)
-    for t in texts:
+    for raw in texts:
         st["in"] += 1
-        t = scrub_pii(normalize_text(t))
+        d = _as_doc(raw)
+        t = strip_special(d.get("text") or "")
+        if kind == "code":
+            t = normalize_text(t, code=True)
+        else:
+            t = scrub_pii(normalize_text(t))
         if len(t) < min_chars:
             st["short"] += 1
             continue
-        if require_indonesian and not is_indonesian(t):
+        if kind == "code":
+            reason = code_quality(t)
+            if reason:
+                st[reason] = st.get(reason, 0) + 1
+                continue
+        elif require_indonesian and not is_indonesian(t):
             st["lang"] += 1
             continue
         if dedup:
@@ -44,8 +72,12 @@ def iter_clean_docs(
                 st["dup"] += 1
                 continue
             seen.add(h)
+        if decontam is not None and decontam.is_contaminated(t):
+            st["kontaminasi"] = st.get("kontaminasi", 0) + 1
+            continue
         st["out"] += 1
-        yield t
+        d["text"] = t
+        yield d
 
 
 class ShardWriter:
@@ -83,46 +115,82 @@ class ShardWriter:
 
 
 def build_shards(
-    texts: Iterable[str],
+    texts: Iterable,
     tokenizer,
     out_dir: str | Path,
     val_every: int = 200,
     shard_tokens: int = 100_000_000,
     batch_docs: int = 256,
     part: str = "",
+    kind: str = "text",
+    fim_rate: float = 0.0,
+    meta_rate: float = 0.0,
+    max_tokens: int = 0,
+    seed: int = 0,
     **clean_kwargs,
 ) -> dict:
     """Tulis shard train/val. Setiap dokumen ke-`val_every` masuk val (deterministik).
 
-    `part` (mis. "p03") dipakai saat korpus diproses bertahap di beberapa sesi:
-    nama shard jadi `train_p03_0000.bin` dan meta disimpan ke `meta_p03.json`.
+    `part` (mis. "code-p00") dipakai saat korpus diproses bertahap di beberapa sesi: nama shard
+    jadi `train_code-p00_0000.bin` dan meta disimpan ke `meta_code-p00.json`. Awalan sebelum
+    tanda "-" (di sini "code") adalah nama sumber yang dipakai `TokenLoader(mix=...)`.
+
+    Khusus kode: `fim_rate` = peluang dokumen diubah ke format FIM, `meta_rate` = peluang nama
+    repo/path file ikut ditulis. `max_tokens` (>0) menghentikan bagian ini setelah token train
+    mencapai batas, supaya satu sesi Kaggle tidak kehabisan waktu.
     """
+    from .code import fim_split, metadata_header, segments_to_ids
+
     prefix = f"{part}_" if part else ""
     if tokenizer.vocab_size > 65535:
         raise ValueError("vocab_size > 65535 tidak muat di uint16")
+    rng = np.random.default_rng(seed)
     stats: dict = {}
     writers = {s: ShardWriter(out_dir, s, shard_tokens, prefix) for s in ("train", "val")}
-    batch: list[str] = []
+    batch: list[dict] = []
     i = 0
+    n_fim = 0
+
+    def _segments(d: dict) -> list[tuple[str, int | None]]:
+        nonlocal n_fim
+        segs: list[tuple[str, int | None]] = []
+        if kind == "code" and meta_rate and rng.random() < meta_rate:
+            segs += metadata_header(d.get("repo"), d.get("path"))
+        if kind == "code" and fim_rate and rng.random() < fim_rate:
+            segs += fim_split(d["text"], rng)
+            n_fim += 1
+        else:
+            segs.append((d["text"], None))
+        return segs
 
     def _flush_batch():
         nonlocal i
-        for doc, ids in zip(batch, tokenizer.encode_batch(batch), strict=True):
+        all_segs = [_segments(d) for d in batch]
+        flat = [t for segs in all_segs for t, _ in segs]
+        encoded = iter(tokenizer.encode_batch(flat))
+        for d, segs in zip(batch, all_segs, strict=True):
+            ids = segments_to_ids(segs, lambda texts: [next(encoded) for _ in texts])
             split = "val" if i % val_every == val_every - 1 else "train"
-            writers[split].add([1, *ids, 2], len(doc.encode("utf-8")))
+            writers[split].add([1, *ids, 2], len(d["text"].encode("utf-8")))
             i += 1
         batch.clear()
 
-    for doc in iter_clean_docs(texts, stats=stats, **clean_kwargs):
+    for doc in iter_clean_docs(texts, stats=stats, kind=kind, **clean_kwargs):
         batch.append(doc)
         if len(batch) >= batch_docs:
             _flush_batch()
+            if max_tokens and writers["train"].tokens >= max_tokens:
+                stats["berhenti"] = "max_tokens"
+                break
     _flush_batch()
     for w in writers.values():
         w.flush()
     meta = {
         "vocab_size": tokenizer.vocab_size,
         "dtype": "uint16",
+        "kind": kind,
+        "fim_rate": fim_rate,
+        "fim_docs": n_fim,
         "filter": stats,
         "train": writers["train"].summary(),
         "val": writers["val"].summary(),
@@ -132,21 +200,57 @@ def build_shards(
     return meta
 
 
-class TokenLoader:
-    """Ambil potongan acak sepanjang seq_len+1 dari shard (memmap, hemat RAM)."""
+def source_of(path: str | Path, split: str) -> str:
+    """`train_code-p00_0000.bin` -> "code"; shard tanpa awalan sumber -> ""."""
+    rest = Path(path).stem[len(split) + 1 :]
+    m = re.match(r"([a-z0-9]+)-", rest)
+    return m.group(1) if m else ""
 
-    def __init__(self, data_dir: str | Path, split: str, seq_len: int, seed: int = 0) -> None:
+
+class TokenLoader:
+    """Ambil potongan acak sepanjang seq_len+1 dari shard (memmap, hemat RAM).
+
+    `mix` (opsional), mis. {"code": 0.5, "en": 0.3, "id": 0.2}: peluang sebuah sampel diambil
+    dari tiap sumber, terlepas dari berapa banyak token yang tersedia. Tanpa `mix`, peluang
+    sebanding jumlah token. Shard dari sumber yang tidak ada di `mix` diabaikan.
+    """
+
+    def __init__(self, data_dir: str | Path, split: str, seq_len: int, seed: int = 0,
+                 mix: dict[str, float] | None = None) -> None:
         files = sorted(Path(data_dir).glob(f"{split}_*.bin"))
         if not files:
             raise FileNotFoundError(f"tidak ada shard {split}_*.bin di {data_dir}")
-        self.maps = [np.memmap(f, dtype=np.uint16, mode="r") for f in files]
-        self.maps = [m for m in self.maps if len(m) > seq_len + 1]
-        if not self.maps:
-            raise ValueError(f"shard {split} lebih pendek dari seq_len={seq_len}")
-        self.sizes = np.array([len(m) - seq_len - 1 for m in self.maps], dtype=np.float64)
-        self.p = self.sizes / self.sizes.sum()
         self.seq_len = seq_len
         self.rng = np.random.default_rng(seed)
+        self.maps, srcs = [], []
+        for f in files:
+            src = source_of(f, split)
+            if mix and src not in mix:
+                continue
+            m = np.memmap(f, dtype=np.uint16, mode="r")
+            if len(m) > seq_len + 1:
+                self.maps.append(m)
+                srcs.append(src)
+        if not self.maps:
+            raise ValueError(f"shard {split} kosong / lebih pendek dari seq_len={seq_len} (mix={mix})")
+        self.sizes = np.array([len(m) - seq_len - 1 for m in self.maps], dtype=np.float64)
+        self.sources = sorted(set(srcs))
+        self.source_idx = {s: [i for i, x in enumerate(srcs) if x == s] for s in self.sources}
+        if mix:
+            missing = [k for k, w in mix.items() if w > 0 and k not in self.source_idx]
+            if missing:
+                raise ValueError(f"sumber {missing} ada di mix tapi tidak punya shard {split}")
+            total = sum(mix[s] for s in self.sources)
+            self.weights = {s: mix[s] / total for s in self.sources}
+        else:
+            tot = self.sizes.sum()
+            self.weights = {s: float(self.sizes[self.source_idx[s]].sum() / tot) for s in self.sources}
+        # peluang per shard = bobot sumber x porsi shard di dalam sumbernya
+        self.p = np.zeros(len(self.maps))
+        for s, idx in self.source_idx.items():
+            sz = self.sizes[idx]
+            self.p[idx] = self.weights[s] * sz / sz.sum()
+        self.p /= self.p.sum()
 
     @property
     def total_tokens(self) -> int:
@@ -162,22 +266,31 @@ class TokenLoader:
             x[b], y[b] = chunk[:-1], chunk[1:]
         return x, y
 
-    def sequential(self, batch_size: int, max_tokens: int | None = None):
-        """Iterasi berurutan tanpa overlap untuk evaluasi deterministik."""
-        used = 0
+    def sequential(self, batch_size: int, max_tokens: int | None = None, source: str | None = None):
+        """Iterasi berurutan tanpa overlap untuk evaluasi deterministik.
+
+        Anggaran `max_tokens` dibagi ke tiap sumber sesuai bobot, supaya val loss mencerminkan
+        campuran data (bukan hanya shard pertama secara alfabet). `source` membatasi ke satu sumber.
+        """
+        sources = [source] if source else self.sources
         xs, ys = [], []
-        for m in self.maps:
-            for start in range(0, len(m) - self.seq_len - 1, self.seq_len):
-                chunk = np.asarray(m[start : start + self.seq_len + 1], dtype=np.int64)
-                xs.append(chunk[:-1])
-                ys.append(chunk[1:])
-                used += self.seq_len
-                if len(xs) == batch_size:
-                    yield np.stack(xs), np.stack(ys)
-                    xs, ys = [], []
-                if max_tokens and used >= max_tokens:
-                    if xs:
+        for src in sources:
+            share = 1.0 if source else self.weights[src]
+            budget = int(max_tokens * share) if max_tokens else None
+            used = 0
+            for mi in self.source_idx[src]:
+                m = self.maps[mi]
+                for start in range(0, len(m) - self.seq_len - 1, self.seq_len):
+                    if budget is not None and used >= budget:
+                        break
+                    chunk = np.asarray(m[start : start + self.seq_len + 1], dtype=np.int64)
+                    xs.append(chunk[:-1])
+                    ys.append(chunk[1:])
+                    used += self.seq_len
+                    if len(xs) == batch_size:
                         yield np.stack(xs), np.stack(ys)
-                    return
+                        xs, ys = [], []
+                if budget is not None and used >= budget:
+                    break
         if xs:
             yield np.stack(xs), np.stack(ys)

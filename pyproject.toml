@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lauca"
-version = "0.2.0.dev0"
-description = "Lauca: model bahasa Indonesia yang dilatih dari nol (arsitektur, tokenizer, pretraining, SFT, evaluasi)."
+version = "0.3.0.dev0"
+description = "Lauca: AI model untuk software engineering dan programming, dibangun dari nol (autograd, arsitektur, tokenizer, data, pretraining, SFT, evaluasi)."
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
@@ -44,3 +44,4 @@ select = ["E", "F", "W", "I", "B"]
 
 [tool.ruff.lint.per-file-ignores]
 "kaggle/*" = ["E402", "I001"]
+"scripts/model_card.py" = ["E501"]

@@ -1,23 +1,50 @@
-"""Tokenizer BPE byte-level milik Lauca, dilatih dari korpus sendiri.
+"""Tokenizer BPE byte-level milik Lauca, dilatih dari korpus campuran kode + Inggris + Indonesia.
 
-Token spesial (urutan ID tetap, jangan diubah setelah pretraining dimulai):
-    0 <|pad|>, 1 <|bos|>, 2 <|eos|>, 3 <|system|>, 4 <|user|>, 5 <|assistant|>, 6 <|end|>
+Token spesial (urutan ID tetap, JANGAN diubah setelah pretraining dimulai):
+    0 <|pad|>  1 <|bos|>  2 <|eos|>
+    3 <|system|>  4 <|user|>  5 <|assistant|>  6 <|end|>        percakapan
+    7 <|fim_prefix|>  8 <|fim_middle|>  9 <|fim_suffix|>          fill-in-the-middle
+    10 <|repo_name|>  11 <|file_sep|>                             konteks antarfile
+    12 <|think|>  13 <|/think|>                                   penalaran bertahap (SFT)
+    14 <|tool_call|>  15 <|tool_result|>                          interaksi alat (jangka panjang)
+    16-23 <|reserved_0|> .. <|reserved_7|>                        cadangan
+Token 12-23 sengaja dipesan sekarang supaya kemampuan baru tidak memaksa tokenizer diganti.
 """
 
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
-SPECIAL_TOKENS = ["<|pad|>", "<|bos|>", "<|eos|>", "<|system|>", "<|user|>", "<|assistant|>", "<|end|>"]
-PAD, BOS, EOS, SYSTEM, USER, ASSISTANT, END = range(len(SPECIAL_TOKENS))
+SPECIAL_TOKENS = [
+    "<|pad|>", "<|bos|>", "<|eos|>", "<|system|>", "<|user|>", "<|assistant|>", "<|end|>",
+    "<|fim_prefix|>", "<|fim_middle|>", "<|fim_suffix|>", "<|repo_name|>", "<|file_sep|>",
+    "<|think|>", "<|/think|>", "<|tool_call|>", "<|tool_result|>",
+    *(f"<|reserved_{i}|>" for i in range(8)),
+]
+PAD, BOS, EOS, SYSTEM, USER, ASSISTANT, END = range(7)
+FIM_PREFIX, FIM_MIDDLE, FIM_SUFFIX, REPO_NAME, FILE_SEP = range(7, 12)
+THINK, THINK_END, TOOL_CALL, TOOL_RESULT = range(12, 16)
+_SPECIAL_RE = re.compile("|".join(re.escape(t) for t in SPECIAL_TOKENS))
+
+
+def strip_special(text: str) -> str:
+    """Hapus string token spesial dari teks mentah (mis. file kode yang kebetulan memuatnya),
+    supaya token spesial hanya muncul dari pipeline, tidak bisa disuntik lewat data."""
+    return _SPECIAL_RE.sub("", text)
+
+
 ROLE_TOKEN = {"system": SYSTEM, "user": USER, "assistant": ASSISTANT}
 
 # Template Jinja untuk tokenizer_config.json (dipakai transformers / llama.cpp --jinja).
+# Pesan asisten boleh punya `reasoning` (langkah berpikir) yang ditulis di antara <|think|> .. <|/think|>.
 CHAT_TEMPLATE = (
     "{{ '<|bos|>' }}{% for m in messages %}"
-    "{{ '<|' + m['role'] + '|>\n' + m['content'] + '<|end|>\n' }}"
+    "{{ '<|' + m['role'] + '|>\n' }}"
+    "{% if m['reasoning'] is defined and m['reasoning'] %}{{ '<|think|>' + m['reasoning'] + '<|/think|>' }}{% endif %}"
+    "{{ m['content'] + '<|end|>\n' }}"
     "{% endfor %}{% if add_generation_prompt %}{{ '<|assistant|>\n' }}{% endif %}"
 )
 
@@ -81,7 +108,8 @@ class LaucaTokenizer:
             if role not in ROLE_TOKEN:
                 raise ValueError(f"role tidak dikenal: {role}")
             head = [ROLE_TOKEN[role], *nl]
-            body = [*self.encode(m["content"]), END]
+            think = [THINK, *self.encode(m["reasoning"]), THINK_END] if m.get("reasoning") else []
+            body = [*think, *self.encode(m["content"]), END]
             ids += head + body + nl
             if role == "assistant":
                 labels += [-100] * len(head) + body + [-100] * len(nl)

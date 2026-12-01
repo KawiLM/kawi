@@ -13,7 +13,7 @@ def test_clean_docs_filters():
             "Hubungi 081234567890 atau a@b.com, saya akan membantu kamu dengan cepat dan tidak lama. " * 3]
     out = list(iter_clean_docs(docs, min_chars=50, stats=st))
     assert st == {"in": 5, "short": 1, "lang": 1, "dup": 1, "out": 2}
-    assert "[TELEPON]" in out[1] and "[EMAIL]" in out[1]
+    assert "[TELEPON]" in out[1]["text"] and "[EMAIL]" in out[1]["text"]
 
 
 def test_shards_and_loader(shard_dir):

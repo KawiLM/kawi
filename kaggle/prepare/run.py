@@ -1,13 +1,13 @@
 # Kernel Kaggle (CPU): siapkan tokenizer + shard pretraining Lauca, lalu unggah ke HF Datasets.
-# Dijalankan per bagian (PART) karena satu file FineWeb-2 ~4,8 GB parquet.
-#   p00: Wikipedia id + FineWeb-2 ind_Latn test  (juga melatih tokenizer bila belum ada)
-#   p01: FineWeb-2 ind_Latn train/000_00000.parquet
-#   p02: FineWeb-2 ind_Latn train/000_00001.parquet
+# Satu sesi = satu bagian (PART) dari katalog `src/lauca/data/sources.py`:
+#   id-p00..p02  Indonesia      en-p00..p01  Inggris edukatif     py-p00..p01  Python edukatif
+#   code-p00..p01  12 bahasa lain     git-p00  commit + issue + notebook
+# Sesi pertama (bagian apa pun) juga melatih tokenizer bila belum ada di DATA_REPO.
 # Konstanta di bawah ditimpa oleh workflow `prepare-data.yml` lewat sed.
-PART = "p00"  # LAUCA_PART
-DATA_REPO = "aryasep-a/lauca-pretrain"  # LAUCA_DATA_REPO
+PART = "py-p00"  # LAUCA_PART
+DATA_REPO = "aryasep-a/lauca-corpus"  # LAUCA_DATA_REPO
 VOCAB_SIZE = 32000
-TOKENIZER_DOCS = 400_000
+TOKENIZER_DOCS = 500_000
 
 REF = "main"  # LAUCA_REF
 
@@ -33,42 +33,18 @@ if not os.environ.get("HF_TOKEN"):
 
     os.environ["HF_TOKEN"] = UserSecretsClient().get_secret("HF_TOKEN")
 
-import itertools  # noqa: E402
 import json  # noqa: E402
 import shutil  # noqa: E402
 
-from datasets import load_dataset  # noqa: E402
 from huggingface_hub import HfApi, hf_hub_download  # noqa: E402
 
-from lauca.data.clean import normalize_text  # noqa: E402
+from lauca.data.code import Decontaminator  # noqa: E402
 from lauca.data.shards import build_shards  # noqa: E402
+from lauca.data.sources import PARTS, stream_part, tokenizer_sample  # noqa: E402
+from lauca.eval.code import load_tasks  # noqa: E402
 from lauca.tokenizer import LaucaTokenizer, train_tokenizer  # noqa: E402
 
-FW = "HuggingFaceFW/fineweb-2"
-SOURCES = {
-    "p00": [("wikimedia/wikipedia", ["20231101.id/*.parquet"]), (FW, ["data/ind_Latn/test/*.parquet"])],
-    "p01": [(FW, ["data/ind_Latn/train/000_00000.parquet"])],
-    "p02": [(FW, ["data/ind_Latn/train/000_00001.parquet"])],
-}
-
-
-def stream(repo, files):
-    ds = load_dataset(repo, data_files=files, split="train", streaming=True)
-    for r in ds:
-        if r.get("text"):
-            yield r["text"]
-
-
-def texts(part):
-    return itertools.chain.from_iterable(stream(r, f) for r, f in SOURCES[part])
-
-
-def interleave(*iters):
-    """Selang-seling sumber supaya tokenizer melihat gaya ensiklopedia dan web secara seimbang."""
-    for group in itertools.zip_longest(*iters):
-        yield from (x for x in group if x is not None)
-
-
+part = PARTS[PART]
 api = HfApi()
 api.create_repo(DATA_REPO, repo_type="dataset", private=True, exist_ok=True)
 tok_dir = f"{TMP}/tokenizer"
@@ -77,19 +53,26 @@ try:
         hf_hub_download(DATA_REPO, f"tokenizer/{f}", repo_type="dataset", local_dir=TMP)
     print("tokenizer sudah ada di HF, dipakai ulang")
 except Exception:
-    if PART != "p00":
-        raise SystemExit("tokenizer belum ada: jalankan PART=p00 dulu") from None
-    print("melatih tokenizer ...")
-    mixed = interleave(*(stream(r, f) for r, f in SOURCES["p00"]))
-    sample = (normalize_text(t) for t in itertools.islice(mixed, TOKENIZER_DOCS))
-    train_tokenizer(sample, VOCAB_SIZE, tok_dir)
+    print(f"melatih tokenizer dari {TOKENIZER_DOCS:,} dokumen campuran (kode/Inggris/Indonesia) ...")
+    train_tokenizer(tokenizer_sample(TOKENIZER_DOCS), VOCAB_SIZE, tok_dir)
     api.upload_folder(folder_path=tok_dir, path_in_repo="tokenizer", repo_id=DATA_REPO, repo_type="dataset")
+
+# Dekontaminasi: soal + solusi + test HumanEval/MBPP tidak boleh ikut data latih.
+decontam = None
+if PART.split("-")[0] in ("py", "code", "git", "en"):
+    bench = []
+    for name in ("humaneval", "mbpp"):
+        for t in load_tasks(name):
+            bench += [t["prompt"], t["check"]]
+    decontam = Decontaminator(bench, n=13)
+    print(f"dekontaminasi: {len(decontam):,} n-gram benchmark")
 
 out = f"{TMP}/shards"
 shutil.rmtree(out, ignore_errors=True)
-# FineWeb-2 sudah difilter bahasa & dedup oleh penyusunnya; filter langid kita tetap dipakai untuk Wikipedia.
-meta = build_shards(texts(PART), LaucaTokenizer(tok_dir), out, part=PART, shard_tokens=250_000_000,
-                    batch_docs=1024, min_chars=200, require_indonesian=(PART == "p00"))
+meta = build_shards(stream_part(PART), LaucaTokenizer(tok_dir), out, part=PART, kind=part.kind,
+                    shard_tokens=250_000_000, batch_docs=1024, min_chars=200 if part.kind == "text" else 50,
+                    require_indonesian=part.langid, fim_rate=part.fim_rate, meta_rate=part.meta_rate,
+                    max_tokens=part.max_tokens, decontam=decontam)
 print(json.dumps(meta, indent=2))
 api.upload_folder(folder_path=out, path_in_repo="shards", repo_id=DATA_REPO, repo_type="dataset",
                   commit_message=f"shard {PART}: {meta['train']['tokens']:,} token train")

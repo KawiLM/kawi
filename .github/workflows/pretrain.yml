@@ -16,8 +16,8 @@ jobs:
     env:
       KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
       KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
-      DATA_REPO: ${{ vars.LAUCA_DATA_REPO || 'aryasep-a/lauca-pretrain' }}
-      CKPT_REPO: ${{ vars.LAUCA_CKPT_REPO || 'aryasep-a/lauca-100m-ckpt' }}
+      DATA_REPO: ${{ vars.LAUCA_DATA_REPO || 'aryasep-a/lauca-corpus' }}
+      CKPT_REPO: ${{ vars.LAUCA_CKPT_REPO || 'aryasep-a/lauca-100m-v2-ckpt' }}
       CONFIG: ${{ vars.LAUCA_CONFIG || 'configs/lauca-100m.yaml' }}
     steps:
       - name: Cek secrets

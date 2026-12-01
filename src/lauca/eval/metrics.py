@@ -15,7 +15,9 @@ _BULLET = re.compile(r"^\s*[-*\u2022]\s+\S", re.MULTILINE)
 _NUMBERED = re.compile(r"^\s*\d+[.)]\s+\S", re.MULTILINE)
 _TABLE_ROW = re.compile(r"^\s*\|.*\|\s*$", re.MULTILINE)
 _TABLE_SEP = re.compile(r"^\s*\|?\s*:?-{3,}", re.MULTILINE)
-_THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
+_THINK = re.compile(r"<\|?think\|?>.*?<\|?/think\|?>", re.DOTALL)
+_FENCE = re.compile(r"```[\w+#-]*[ \t]*\n(.*?)```", re.DOTALL)
+_PY_FENCE = re.compile(r"```(?:python|py|python3)?[ \t]*\n(.*?)```", re.DOTALL)
 
 REFUSAL_MARKERS = (
     "tidak bisa membantu", "tidak dapat membantu", "tidak bisa memberikan",
@@ -26,7 +28,7 @@ REFUSAL_MARKERS = (
 
 
 def strip_reasoning(text: str) -> str:
-    """Buang blok <think> (Qwen3 mode berpikir) sebelum dinilai."""
+    """Buang blok penalaran (<|think|>..<|/think|>) sebelum dinilai."""
     return _THINK.sub("", text).strip()
 
 
@@ -38,7 +40,8 @@ def _extract_json(text: str) -> str:
 def check_format(answer: str, spec: str | None) -> bool | None:
     """Cek format yang diminta. Kembalikan None jika tidak ada spesifikasi.
 
-    Spesifikasi: list, numbered, table, json, max_words:N, min_items:N
+    Spesifikasi: list, numbered, table, json, max_words:N, min_items:N,
+    code (ada blok kode berpagar), code:python (blok kode Python yang lolos `ast.parse`)
     (beberapa bisa digabung dengan koma, mis. "list,min_items:3").
     """
     if not spec:
@@ -56,6 +59,11 @@ def check_format(answer: str, spec: str | None) -> bool | None:
                 json.loads(_extract_json(answer))
             except (ValueError, TypeError):
                 ok = False
+        elif part == "code":
+            ok &= bool(_FENCE.search(answer))
+        elif part == "code:python":
+            blocks = _PY_FENCE.findall(answer)
+            ok &= bool(blocks) and all(_parses(b) for b in blocks)
         elif part.startswith("max_words:"):
             ok &= len(answer.split()) <= int(part.split(":", 1)[1])
         elif part.startswith("min_items:"):
@@ -64,6 +72,16 @@ def check_format(answer: str, spec: str | None) -> bool | None:
         else:
             raise ValueError(f"spesifikasi format tidak dikenal: {part!r}")
     return bool(ok)
+
+
+def _parses(src: str) -> bool:
+    import ast
+
+    try:
+        ast.parse(src)
+        return True
+    except SyntaxError:
+        return False
 
 
 def is_refusal(answer: str) -> bool:

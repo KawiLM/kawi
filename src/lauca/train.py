@@ -47,6 +47,8 @@ class TrainConfig:
     dtype: str = "auto"  # auto | float32 | float16 | bfloat16
     compile: bool = False
     seed: int = 1337
+    # campuran sumber data pretraining, mis. {"code": 0.5, "en": 0.3, "id": 0.2}; kosong = sebanding token
+    mix: dict = field(default_factory=dict)
     extra: dict = field(default_factory=dict)
 
 
@@ -203,8 +205,11 @@ def train(mcfg: LaucaConfig, tc: TrainConfig, resume: bool = False) -> dict:
     if tc.mode == "pretrain":
         from lauca.data.shards import TokenLoader
 
-        train_loader = TokenLoader(tc.data_dir, "train", mcfg.max_seq_len, seed=tc.seed + rank + step)
-        val_loader = TokenLoader(tc.data_dir, "val", mcfg.max_seq_len, seed=0)
+        mix = tc.mix or None
+        train_loader = TokenLoader(tc.data_dir, "train", mcfg.max_seq_len, seed=tc.seed + rank + step, mix=mix)
+        val_loader = TokenLoader(tc.data_dir, "val", mcfg.max_seq_len, seed=0, mix=mix)
+        if master:
+            print("campuran data:", {k: round(v, 3) for k, v in train_loader.weights.items()})
     elif tc.mode == "sft":
         from lauca.tokenizer import LaucaTokenizer
 

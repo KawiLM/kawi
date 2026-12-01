@@ -10,24 +10,26 @@ import yaml
 
 CARD = """---
 license: {license}
-language: [id]
+language: [code, en, id]
 library_name: transformers
 pipeline_tag: text-generation
-tags: [indonesian, lauca, from-scratch, llama-architecture, gguf]
-datasets: [HuggingFaceFW/fineweb-2, wikimedia/wikipedia]
+tags: [code, software-engineering, indonesian, lauca, from-scratch, fill-in-the-middle, llama-architecture, gguf]
+datasets: [bigcode/starcoderdata, jon-tow/starcoderdata-python-edu, HuggingFaceTB/smollm-corpus,
+           HuggingFaceFW/fineweb-2, wikimedia/wikipedia]
 ---
 
 # Lauca {stage_title} v{version}
 
-Model bahasa Indonesia **{params_m}M parameter yang dilatih dari nol**: arsitektur, tokenizer,
-dan bobot dibuat sendiri, tidak diturunkan dari model lain.
+Model AI untuk **pemrograman dan software engineering**, {params_m}M parameter, **dilatih dari nol**:
+arsitektur, tokenizer, dan bobot dibuat sendiri, tidak diturunkan dari model atau API AI lain.
+Memahami instruksi bahasa Indonesia dan Inggris, serta kode di 13 bahasa pemrograman.
 
 | | |
 |---|---|
 | Arsitektur | decoder-only gaya Llama (RMSNorm, RoPE, SwiGLU, GQA) |
 | Layer / dim / head (KV) | {n_layers} / {dim} / {n_heads} ({n_kv_heads}) |
 | Konteks | {max_seq_len} token |
-| Tokenizer | BPE byte-level {vocab_size} token, dilatih pada korpus Indonesia |
+| Tokenizer | BPE byte-level {vocab_size} token, dilatih pada campuran kode/Inggris/Indonesia; token FIM & antarfile |
 | Step dilatih | {step} |
 
 ## Evaluasi
@@ -36,8 +38,8 @@ dan bobot dibuat sendiri, tidak diturunkan dari model lain.
 |---|---|
 {eval_rows}
 
-`bpb` (bits-per-byte) dihitung pada split validasi korpus sendiri; makin kecil makin baik
-dan bisa dibandingkan antar-tokenizer.
+`bpb` (bits-per-byte) dihitung pada split validasi korpus sendiri (total dan per sumber); makin
+kecil makin baik. `pass@1` = persentase soal HumanEval/MBPP yang lolos unit test (greedy).
 
 ## Cara pakai
 
@@ -52,11 +54,16 @@ GGUF (llama.cpp): `llama-cli -m lauca-100m-{stage}-q8_0.gguf {gguf_flags}`
 
 ## Data
 
-- [FineWeb-2](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2) subset `ind_Latn` (ODC-By 1.0)
-- [Wikipedia bahasa Indonesia](https://huggingface.co/datasets/wikimedia/wikipedia) `20231101.id` (CC BY-SA 4.0)
+| Sumber | Porsi | Lisensi |
+|---|---|---|
+| [starcoderdata-python-edu](https://huggingface.co/datasets/jon-tow/starcoderdata-python-edu) (skor >= 3) | 20% | CC-BY-4.0 |
+| [StarCoderData](https://huggingface.co/datasets/bigcode/starcoderdata): 12 bahasa | 22% | Terms of Use The Stack |
+| StarCoderData: commit, issue, notebook | 8% | Terms of Use The Stack |
+| [FineWeb-Edu (SmolLM-Corpus)](https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus) | 30% | ODC-By 1.0 |
+| [FineWeb-2](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2) `ind_Latn` + [Wikipedia](https://huggingface.co/datasets/wikimedia/wikipedia) `20231101.id` | 20% | ODC-By 1.0 / CC BY-SA 4.0 |
 
-Korpus ditokenisasi ulang dengan pembersihan (normalisasi Unicode, sensor pola PII sederhana,
-dedup exact). Shard tersimpan di `{data_repo}`.
+50% dokumen kode dilatih dengan format fill-in-the-middle. Data latih didekontaminasi terhadap
+HumanEval dan MBPP (13-gram). Shard tersimpan di `{data_repo}`.
 
 ## Keterbatasan
 
@@ -73,7 +80,7 @@ def main() -> None:
     p.add_argument("--config", required=True)
     p.add_argument("--stage", choices=["base", "instruct"], required=True)
     p.add_argument("--version", required=True)
-    p.add_argument("--data-repo", default="aryasep-a/lauca-pretrain")
+    p.add_argument("--data-repo", default="aryasep-a/lauca-corpus")
     p.add_argument("--license", default="apache-2.0")
     p.add_argument("--out", required=True)
     a = p.parse_args()
@@ -84,16 +91,21 @@ def main() -> None:
     for k in ("loss", "ppl", "bpb", "tokens"):
         if k in ev:
             rows.append(f"| val {k} | {ev[k]} |")
+    for bench, r in (ev.get("code") or {}).items():
+        if "pass@1" in r:
+            rows.append(f"| {bench} pass@1 | {r['pass@1']} |")
+    for src, r in (ev.get("by_source") or {}).items():
+        rows.append(f"| bpb {src} | {r.get('bpb')} |")
     for k, v in (ev.get("golden") or {}).items():
         if k != "per_category" and v is not None:
             rows.append(f"| golden {k} | {v} |")
     base = a.stage == "base"
     repo = "aryasep-a/lauca-100m" if base else "aryasep-a/lauca-100m-instruct"
     usage = (
-        'ids = tok("Indonesia adalah negara", return_tensors="pt")\n'
-        "print(tok.decode(model.generate(**ids, max_new_tokens=64, do_sample=True)[0]))"
+        'ids = tok("def fibonacci(n):\\n    \\"\\"\\"Bilangan Fibonacci ke-n.\\"\\"\\"\\n", return_tensors="pt")\n'
+        "print(tok.decode(model.generate(**ids, max_new_tokens=64)[0]))"
         if base
-        else 'msgs = [{"role": "user", "content": "Apa itu fotosintesis?"}]\n'
+        else 'msgs = [{"role": "user", "content": "Tulis fungsi Python untuk membalik string."}]\n'
         "ids = tok.apply_chat_template(msgs, add_generation_prompt=True, return_tensors=\"pt\")\n"
         "print(tok.decode(model.generate(ids, max_new_tokens=128, do_sample=True)[0]))"
     )
@@ -108,9 +120,10 @@ def main() -> None:
         eval_rows="\n".join(rows) or "| - | - |",
         repo=repo,
         usage=usage,
-        gguf_flags='-p "Indonesia adalah negara"' if base else "-cnv --jinja",
+        gguf_flags='-p "def quicksort(xs):"' if base else "-cnv --jinja",
         data_repo=a.data_repo,
-        limits="hanya melanjutkan teks (belum mengikuti instruksi)" if base else "kemampuan instruksinya terbatas",
+        limits="hanya melanjutkan kode/teks (belum mengikuti instruksi)" if base
+        else "kemampuan instruksi dan penalarannya terbatas; selalu jalankan test sebelum memakai kodenya",
         **{k: m[k] for k in ("n_layers", "dim", "n_heads", "n_kv_heads", "max_seq_len")},
     )
     Path(a.out).write_text(card)

@@ -26,8 +26,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       HF_TOKEN: ${{ secrets.HF_TOKEN }}
-      DATA_REPO: ${{ vars.LAUCA_DATA_REPO || 'aryasep-a/lauca-pretrain' }}
-      CKPT_REPO: ${{ inputs.stage == 'base' && (vars.LAUCA_CKPT_REPO || 'aryasep-a/lauca-100m-ckpt') || (vars.LAUCA_SFT_CKPT_REPO || 'aryasep-a/lauca-100m-instruct-ckpt') }}
+      DATA_REPO: ${{ vars.LAUCA_DATA_REPO || 'aryasep-a/lauca-corpus' }}
+      CKPT_REPO: ${{ inputs.stage == 'base' && (vars.LAUCA_CKPT_REPO || 'aryasep-a/lauca-100m-v2-ckpt') || (vars.LAUCA_SFT_CKPT_REPO || 'aryasep-a/lauca-100m-instruct-v2-ckpt') }}
       RELEASE_REPO: ${{ inputs.stage == 'base' && 'aryasep-a/lauca-100m' || 'aryasep-a/lauca-100m-instruct' }}
       CONFIG: ${{ inputs.stage == 'base' && 'configs/lauca-100m.yaml' || 'configs/lauca-100m-sft.yaml' }}
       VERSION: ${{ inputs.version }}

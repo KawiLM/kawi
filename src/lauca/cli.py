@@ -4,7 +4,8 @@
     lauca prepare     bersihkan + tokenisasi korpus ke shard biner
     lauca prep-sft    bersihkan data instruksi (dedup + cek kontaminasi golden set)
     lauca train       pretraining / SFT dari config YAML
-    lauca eval        bits-per-byte + golden set
+    lauca eval        bits-per-byte (total & per sumber data) + golden set
+    lauca eval-code   HumanEval / MBPP / tugas lokal: eksekusi unit test, pass@k
     lauca gate        bandingkan hasil eval kandidat vs rilis sebelumnya
     lauca export      ekspor checkpoint ke format Hugging Face (Llama)
     lauca generate    coba model dari terminal
@@ -63,7 +64,8 @@ def cmd_tokenizer(a) -> int:
     from lauca.data.clean import normalize_text
     from lauca.tokenizer import train_tokenizer
 
-    path = train_tokenizer((normalize_text(t) for t in _texts(a)), a.vocab_size, a.out, a.min_frequency)
+    # code=True: indentasi dipertahankan supaya BPE belajar token spasi/tab untuk kode
+    path = train_tokenizer((normalize_text(t, code=True) for t in _texts(a)), a.vocab_size, a.out, a.min_frequency)
     print(f"tokenizer disimpan: {path}")
     return 0
 
@@ -79,8 +81,11 @@ def cmd_prepare(a) -> int:
         val_every=a.val_every,
         shard_tokens=a.shard_tokens,
         min_chars=a.min_chars,
-        require_indonesian=not a.no_langid,
+        require_indonesian=not a.no_langid and a.kind == "text",
         part=a.part,
+        kind=a.kind,
+        fim_rate=a.fim_rate,
+        max_tokens=a.max_tokens,
     )
     print(json.dumps(meta, indent=2))
     return 0
@@ -92,7 +97,8 @@ def cmd_prep_sft(a) -> int:
     stats: dict = {}
     rows = []
     for p in a.inputs:
-        rows.extend(clean_records(read_jsonl(p), system=a.system, stats=stats))
+        rows.extend(clean_records(read_jsonl(p), system=a.system, stats=stats,
+                                  require_indonesian=a.require_indonesian))
     before = len(rows)
     rows = dedup_records(rows)
     stats["duplikat_dibuang"] = before - len(rows)
@@ -141,6 +147,9 @@ def cmd_eval(a) -> int:
 
         loader = TokenLoader(a.data_dir, "val", model.cfg.max_seq_len)
         result.update(bits_per_byte(model, tok, loader, a.batch_size, a.max_tokens))
+        if len(loader.sources) > 1:
+            result["by_source"] = {s: bits_per_byte(model, tok, loader, a.batch_size, a.max_tokens // 2, source=s)
+                                   for s in loader.sources}
     if a.golden:
         items = list(read_jsonl(a.golden))[: a.limit or None]
         rows = run_golden(items, make_generator(model, tok, max_new_tokens=a.max_new_tokens), a.system)
@@ -148,6 +157,31 @@ def cmd_eval(a) -> int:
         result["answers"] = rows
     write_json(a.out, result)
     print(json.dumps({k: v for k, v in result.items() if k != "answers"}, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_eval_code(a) -> int:
+    import torch
+
+    from lauca.eval.code import evaluate_code, load_tasks, make_completer, merge_into
+    from lauca.tokenizer import LaucaTokenizer
+    from lauca.train import load_model
+
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    model, ck = load_model(a.ckpt, device=device)
+    model.eval()
+    complete = make_completer(model, LaucaTokenizer(a.tokenizer), max_new_tokens=a.max_new_tokens, device=device)
+    ks = tuple(int(k) for k in a.k.split(","))
+    out = {}
+    for name in a.tasks.split(","):
+        tasks = load_tasks(name, a.limit)
+        key = Path(name).stem if name.endswith(".jsonl") else name
+        res = evaluate_code(tasks, complete, a.n, a.temperature, ks, a.timeout, a.workers)
+        res["step"] = ck["step"]
+        out[key] = res
+        print(json.dumps({key: {k: v for k, v in res.items() if k != "details"}}, indent=2))
+        if a.out:
+            merge_into(a.out, key, res)
     return 0
 
 
@@ -185,6 +219,15 @@ def cmd_generate(a) -> int:
         gen = make_generator(model, tok, max_new_tokens=a.max_new_tokens, temperature=a.temperature)
         print(gen(a.prompt))
         return 0
+    if a.suffix is not None:
+        from lauca.tokenizer import BOS, FIM_MIDDLE, FIM_PREFIX, FIM_SUFFIX
+
+        # isi bagian tengah: model melihat kode sebelum (--prompt) dan sesudah (--suffix) kursor
+        ids = [BOS, FIM_PREFIX, *tok.encode(a.prompt), FIM_SUFFIX, *tok.encode(a.suffix), FIM_MIDDLE]
+        out = model.generate(torch.tensor([ids]), max_new_tokens=a.max_new_tokens, temperature=a.temperature,
+                             stop_ids=(2,))
+        print(a.prompt + tok.decode(out[0, len(ids):].tolist()) + a.suffix)
+        return 0
     ids = [1, *tok.encode(a.prompt)]
     out = model.generate(torch.tensor([ids]), max_new_tokens=a.max_new_tokens, temperature=a.temperature,
                          stop_ids=(2,))
@@ -217,7 +260,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--shard-tokens", type=int, default=100_000_000)
     s.add_argument("--min-chars", type=int, default=200)
     s.add_argument("--no-langid", action="store_true", help="matikan filter bahasa Indonesia")
-    s.add_argument("--part", default="", help="label bagian (mis. p00) untuk pemrosesan bertahap")
+    s.add_argument("--part", default="", help="label <sumber>-<bagian>, mis. code-p00 (sumber dipakai config mix)")
+    s.add_argument("--kind", default="text", choices=["text", "code"], help="code: indentasi utuh + filter kode")
+    s.add_argument("--fim-rate", type=float, default=0.0, help="peluang dokumen kode diubah ke format FIM")
+    s.add_argument("--max-tokens", type=int, default=0, help="berhenti setelah N token train (0 = semua)")
     s.set_defaults(func=cmd_prepare)
 
     s = sub.add_parser("prep-sft", help="bersihkan data instruksi untuk SFT")
@@ -226,6 +272,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--out-dir", default="data/processed/sft")
     s.add_argument("--system")
     s.add_argument("--val-ratio", type=float, default=0.05)
+    s.add_argument("--require-indonesian", action="store_true", help="buang jawaban yang bukan bahasa Indonesia")
     s.add_argument("--seed", type=int, default=42)
     s.set_defaults(func=cmd_prep_sft)
 
@@ -250,6 +297,20 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--out", default="eval/results/latest.json")
     s.set_defaults(func=cmd_eval)
 
+    s = sub.add_parser("eval-code", help="evaluasi kode berbasis eksekusi (pass@k)")
+    s.add_argument("--ckpt", required=True)
+    s.add_argument("--tokenizer", default="artifacts/tokenizer")
+    s.add_argument("--tasks", default="humaneval", help="humaneval,mbpp atau path .jsonl (pisah koma)")
+    s.add_argument("--limit", type=int)
+    s.add_argument("--n", type=int, default=1, help="sampel per soal")
+    s.add_argument("--k", default="1", help="nilai k untuk pass@k, mis. 1,10")
+    s.add_argument("--temperature", type=float, default=0.0)
+    s.add_argument("--max-new-tokens", type=int, default=384)
+    s.add_argument("--timeout", type=float, default=5.0)
+    s.add_argument("--workers", type=int, default=4)
+    s.add_argument("--out", help="file eval JSON; hasil ditambahkan di kunci `code`")
+    s.set_defaults(func=cmd_eval_code)
+
     s = sub.add_parser("gate", help="kandidat vs rilis sebelumnya")
     s.add_argument("--candidate", required=True)
     s.add_argument("--current")
@@ -268,6 +329,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--tokenizer", default="artifacts/tokenizer")
     s.add_argument("--prompt", required=True)
     s.add_argument("--chat", action="store_true", help="pakai template chat (model hasil SFT)")
+    s.add_argument("--suffix", help="mode fill-in-the-middle: kode setelah kursor")
     s.add_argument("--max-new-tokens", type=int, default=128)
     s.add_argument("--temperature", type=float, default=0.8)
     s.set_defaults(func=cmd_generate)

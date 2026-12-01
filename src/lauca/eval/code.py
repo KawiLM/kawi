@@ -1,0 +1,155 @@
+"""Evaluasi kemampuan kode berbasis eksekusi: HumanEval, MBPP, atau tugas lokal (.jsonl).
+
+Kode hasil model dijalankan bersama unit test di subprocess Python terpisah dengan batas waktu,
+memori, dan ukuran file. Skor = pass@k dengan estimator tak bias dari Chen dkk., 2021
+("Evaluating Large Language Models Trained on Code", arXiv:2107.03374).
+
+PERINGATAN: ini bukan sandbox keamanan penuh. Jalankan hanya di lingkungan sekali pakai
+(runner CI, kernel Kaggle), jangan di laptop berisi data penting.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import numpy as np
+
+HUMANEVAL_STOPS = ("\ndef ", "\nclass ", "\nif __name__", "\nprint(", "\n#", "\nassert")
+MBPP_STOPS = ("\nassert", '\n"""', "\nif __name__", "\nprint(", "\n# ")
+
+
+def pass_at_k(n: int, c: int, k: int) -> float:
+    """Peluang minimal satu dari k sampel benar, jika c dari n sampel lolos."""
+    if n - c < k:
+        return 1.0
+    return float(1.0 - np.prod(1.0 - k / np.arange(n - c + 1, n + 1)))
+
+
+def truncate(text: str, stops: tuple[str, ...]) -> str:
+    cut = len(text)
+    for s in stops:
+        i = text.find(s)
+        if i != -1:
+            cut = min(cut, i)
+    return text[:cut]
+
+
+def _limits(timeout: float):  # pragma: no cover - dijalankan di proses anak
+    import resource
+
+    mem = 1 << 30
+    resource.setrlimit(resource.RLIMIT_AS, (mem, mem))
+    resource.setrlimit(resource.RLIMIT_CPU, (int(timeout) + 1, int(timeout) + 1))
+    resource.setrlimit(resource.RLIMIT_FSIZE, (10 << 20, 10 << 20))
+    os.setsid()
+
+
+def run_program(code: str, timeout: float = 5.0) -> dict:
+    """Jalankan program di direktori sementara. Lolos jika exit code 0 dalam batas waktu."""
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "prog.py"
+        f.write_text(code, encoding="utf-8")
+        env = {"PATH": "/usr/bin:/bin", "PYTHONHASHSEED": "0", "HOME": d}
+        try:
+            r = subprocess.run(
+                [sys.executable, "-I", "-B", str(f)], cwd=d, env=env, capture_output=True, timeout=timeout,
+                preexec_fn=(lambda: _limits(timeout)) if os.name == "posix" else None,
+            )
+            return {"passed": r.returncode == 0, "error": r.stderr.decode(errors="replace")[-300:]}
+        except subprocess.TimeoutExpired:
+            return {"passed": False, "error": "timeout"}
+
+
+def load_tasks(name: str, limit: int | None = None) -> list[dict]:
+    """Format internal: {task_id, prompt, check, stops}. Program = prompt + jawaban + check."""
+    if name.endswith(".jsonl"):
+        from lauca.io import read_jsonl
+
+        tasks = [{"stops": tuple(r.get("stops", HUMANEVAL_STOPS)), **r} for r in read_jsonl(name)]
+    elif name == "humaneval":
+        from datasets import load_dataset
+
+        ds = load_dataset("openai/openai_humaneval", split="test")
+        tasks = [{"task_id": r["task_id"], "prompt": r["prompt"],
+                  "check": f"\n{r['test']}\ncheck({r['entry_point']})\n", "stops": HUMANEVAL_STOPS} for r in ds]
+    elif name == "mbpp":
+        from datasets import load_dataset
+
+        ds = load_dataset("google-research-datasets/mbpp", "sanitized", split="test")
+        tasks = []
+        for r in ds:
+            prompt = f'"""\n{r["prompt"]}\n{r["test_list"][0]}\n"""\n'
+            check = "\n" + "\n".join([*r["test_imports"], *r["test_list"]]) + "\n"
+            tasks.append({"task_id": f"mbpp/{r['task_id']}", "prompt": prompt, "check": check, "stops": MBPP_STOPS})
+    else:
+        raise ValueError(f"tugas tidak dikenal: {name} (pakai humaneval, mbpp, atau file .jsonl)")
+    return tasks[:limit] if limit else tasks
+
+
+def make_completer(model, tokenizer, max_new_tokens: int = 384, device: str = "cpu", seed: int = 0):
+    """Fungsi (prompt, temperature) -> lanjutan teks. Dipakai apa adanya untuk model base."""
+    import torch
+
+    from lauca.tokenizer import BOS, END, EOS
+
+    g = torch.Generator(device=device).manual_seed(seed)
+
+    def _complete(prompt: str, temperature: float = 0.0) -> str:
+        ids = [BOS, *tokenizer.encode(prompt)]
+        budget = model.cfg.max_seq_len - len(ids)
+        if budget <= 0:
+            return ""
+        out = model.generate(torch.tensor([ids], device=device), max_new_tokens=min(max_new_tokens, budget),
+                             temperature=temperature, stop_ids=(EOS, END), generator=g)
+        return tokenizer.decode(out[0, len(ids):].tolist())
+
+    return _complete
+
+
+def evaluate_code(
+    tasks: list[dict],
+    complete: Callable[[str, float], str],
+    n_samples: int = 1,
+    temperature: float = 0.0,
+    ks: tuple[int, ...] = (1,),
+    timeout: float = 5.0,
+    workers: int = 4,
+) -> dict:
+    programs, owners = [], []
+    completions: dict[str, list[str]] = {}
+    for t in tasks:
+        for _ in range(n_samples):
+            c = truncate(complete(t["prompt"], temperature), tuple(t["stops"]))
+            completions.setdefault(t["task_id"], []).append(c)
+            programs.append(t["prompt"] + c + "\n" + t["check"])
+            owners.append(t["task_id"])
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        results = list(ex.map(lambda p: run_program(p, timeout), programs))
+    per_task: dict[str, list[bool]] = {}
+    for tid, r in zip(owners, results, strict=True):
+        per_task.setdefault(tid, []).append(r["passed"])
+    summary: dict = {"n_tasks": len(tasks), "n_samples": n_samples, "temperature": temperature}
+    for k in ks:
+        if k <= n_samples:
+            vals = [pass_at_k(len(v), sum(v), k) for v in per_task.values()]
+            summary[f"pass@{k}"] = round(float(np.mean(vals)) if vals else 0.0, 4)
+    summary["details"] = [{"task_id": tid, "passed": per_task[tid], "completion": completions[tid][0]}
+                          for tid in per_task]
+    return summary
+
+
+def merge_into(path: str | Path, key: str, value: dict) -> dict:
+    """Tambahkan hasil eval kode ke file eval JSON yang sudah ada (bpb dsb.)."""
+    p = Path(path)
+    data = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+    data.setdefault("code", {})[key] = value
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return data
