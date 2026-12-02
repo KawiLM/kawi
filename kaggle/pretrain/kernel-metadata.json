@@ -10,5 +10,10 @@
   "dataset_sources": [],
   "competition_sources": [],
   "kernel_sources": [],
-  "machine_shape": "NvidiaTeslaT4"
+  "machine_shape": "NvidiaTeslaT4",
+  "secret_sources": [
+    {
+      "label": "HF_TOKEN"
+    }
+  ]
 }
