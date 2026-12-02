@@ -78,3 +78,9 @@ ke `KawiLM/kawi-100m-instruct-v2-ckpt`, lalu jalankan `release` dengan stage `in
 Setelah data siap, eksperimen kecil bisa dijalankan dengan mengisi variable `KAWI_CONFIG` =
 `configs/kawi-20m.yaml` dan `KAWI_CKPT_REPO` = repo checkpoint terpisah (mis.
 `aryasep-a/kawi-20m-ablasi-ckpt`), lalu menjalankan `pretrain`. Kembalikan variable setelah selesai.
+
+## 7. Versi minimum efektif
+
+Kode memakai `torch.amp.GradScaler(device_type)` dan `is_bf16_supported(including_emulation=)`
+dengan fallback otomatis untuk torch 2.1-2.2; versi nyaman adalah torch >= 2.3. Batas bawah
+`torch>=2.1` di pyproject tidak dites CI (torch di Kaggle tidak terkunci).

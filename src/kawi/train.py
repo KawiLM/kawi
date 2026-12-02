@@ -131,11 +131,28 @@ def check_resume_compatible(ck: dict, mcfg: KawiConfig, tokenizer: str | Path) -
         raise ValueError(f"config model berubah sejak checkpoint (hash {old_cfg} -> {new_cfg}); resume ditolak")
 
 
+def _bf16_supported() -> bool:
+    """torch.cuda.is_bf16_supported dengan bentuk aman lintas versi."""
+    try:
+        return torch.cuda.is_bf16_supported(including_emulation=False)
+    except TypeError:  # torch lama tanpa parameter including_emulation
+        return torch.cuda.is_bf16_supported()
+
+
+def _make_scaler(dev_type: str, enabled: bool):
+    """torch.amp.GradScaler(dev_type, ...) dengan fallback untuk torch < 2.3."""
+    try:
+        return torch.amp.GradScaler(dev_type, enabled=enabled)
+    except (TypeError, AttributeError):
+        mod = torch.cuda.amp if dev_type == "cuda" else torch.cpu.amp
+        return mod.GradScaler(enabled=enabled)
+
+
 def _dtype(name: str, device: str) -> torch.dtype:
     if name == "auto":
         if device != "cuda":
             return torch.float32
-        return torch.bfloat16 if torch.cuda.is_bf16_supported(including_emulation=False) else torch.float16
+        return torch.bfloat16 if _bf16_supported() else torch.float16
     return {"float32": torch.float32, "float16": torch.float16, "bfloat16": torch.bfloat16}[name]
 
 
@@ -241,7 +258,7 @@ def train(mcfg: KawiConfig, tc: TrainConfig, resume: bool = False) -> dict:
     torch.manual_seed(tc.seed + rank)
     dtype = _dtype(tc.dtype, dev_type)
     ctx = torch.autocast(dev_type, dtype=dtype) if dtype != torch.float32 else nullcontext()
-    scaler = torch.amp.GradScaler(dev_type, enabled=dtype == torch.float16)
+    scaler = _make_scaler(dev_type, dtype == torch.float16)
 
     out = Path(tc.out_dir)
     ckpt_path = out / "ckpt.pt"

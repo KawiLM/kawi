@@ -211,3 +211,37 @@ def test_cmd_eval_dan_generate_pilih_device(monkeypatch):
         with pytest.raises(SystemExit, match="berhenti-disini"):
             cli.main(_argv(cmd))
     assert seen["dummy.pt"][-2:] == ["cpu", "cpu"]
+
+
+def test_bf16_dan_scaler_api_baru(monkeypatch):
+    """Bentuk API torch baru harus terpakai; kwarg lama ditolak monkeypatch."""
+    import torch
+
+    from kawi.train import _bf16_supported, _make_scaler
+
+    def bf16_baru(*, including_emulation=True):  # menolak pemanggilan tanpa kwarg
+        return not including_emulation
+
+    monkeypatch.setattr(torch.cuda, "is_bf16_supported", bf16_baru)
+    assert _bf16_supported() is True, "harus memanggil dengan including_emulation eksplisit"
+
+    calls = {}
+
+    def scaler_baru(device_type, *, enabled=True):  # bentuk torch.amp.GradScaler(dev_type, ...)
+        calls["dev"] = device_type
+        calls["enabled"] = enabled
+        return "baru"
+
+    monkeypatch.setattr(torch.amp, "GradScaler", scaler_baru)
+    assert _make_scaler("cuda", enabled=True) == "baru"
+    assert calls == {"dev": "cuda", "enabled": True}
+
+    def scaler_lama(*, enabled=True):  # bentuk torch.cuda.amp.GradScaler(enabled=...)
+        calls["lama"] = enabled
+        return "lama"
+
+    monkeypatch.delattr(torch.amp, "GradScaler")  # torch < 2.3: tidak ada torch.amp.GradScaler
+    monkeypatch.setattr(torch.cuda.amp, "GradScaler", scaler_lama)
+    monkeypatch.setattr(torch.cpu.amp, "GradScaler", scaler_lama)
+    assert _make_scaler("cpu", enabled=False) == "lama"
+    assert calls["lama"] is False
