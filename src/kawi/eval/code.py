@@ -101,8 +101,13 @@ def load_tasks(name: str, limit: int | None = None) -> list[dict]:
     return tasks[:limit] if limit else tasks
 
 
-def make_completer(model, tokenizer, max_new_tokens: int = 384, device: str = "cpu", seed: int = 0):
-    """Fungsi (prompt, temperature) -> lanjutan teks. Dipakai apa adanya untuk model base."""
+def make_completer(model, tokenizer, max_new_tokens: int = 384, device: str = "cpu", seed: int = 0,
+                   repetition_penalty: float = 1.0):
+    """Fungsi (prompt, temperature) -> lanjutan teks. Dipakai apa adanya untuk model base.
+
+    `repetition_penalty` diteruskan ke generate(); 1.0 = tanpa penalti, yang benar untuk
+    evaluasi greedy (pass@1) supaya skor deterministik dan tidak bias terhadap penalti.
+    """
     import torch
 
     from kawi.tokenizer import BOS, END, EOS
@@ -115,7 +120,8 @@ def make_completer(model, tokenizer, max_new_tokens: int = 384, device: str = "c
         if budget <= 0:
             return ""
         out = model.generate(torch.tensor([ids], device=device), max_new_tokens=min(max_new_tokens, budget),
-                             temperature=temperature, stop_ids=(EOS, END), generator=g)
+                             temperature=temperature, stop_ids=(EOS, END), generator=g,
+                             repetition_penalty=repetition_penalty)
         return tokenizer.decode(out[0, len(ids):].tolist())
 
     return _complete

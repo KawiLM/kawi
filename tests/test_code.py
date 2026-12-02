@@ -139,3 +139,36 @@ def test_special_strings_cannot_be_injected(tokenizer_dir):
     assert strip_special("x = '<|eos|>' + '<|fim_middle|>'") == "x = '' + ''"
     out = list(iter_clean_docs([PY + "# <|file_sep|> <|end|>\n"], kind="code", min_chars=20))
     assert "<|" not in out[0]["text"]
+
+
+def test_make_completer_passes_repetition_penalty():
+    import torch as _torch
+
+    from kawi.eval.code import make_completer
+
+    captured = {}
+
+    class StubModel:
+        class cfg:
+            max_seq_len = 64
+
+        def generate(self, idx, **kw):
+            captured.update(kw)
+            return _torch.cat([idx, _torch.tensor([[5]])], dim=1)
+
+    class StubTok:
+        def encode(self, t):
+            return [9, 9]
+
+        def decode(self, ids):
+            return "ok"
+
+    comp = make_completer(StubModel(), StubTok(), max_new_tokens=4, repetition_penalty=1.0)
+    out = comp("def f():", temperature=0.0)
+    assert out == "ok"
+    assert captured["repetition_penalty"] == 1.0, "eval greedy harus tanpa penalti repetisi"
+
+    make_completer(StubModel(), StubTok(), repetition_penalty=1.2).complete = None
+    comp2 = make_completer(StubModel(), StubTok(), repetition_penalty=1.2)
+    comp2("def f():")
+    assert captured["repetition_penalty"] == 1.2
