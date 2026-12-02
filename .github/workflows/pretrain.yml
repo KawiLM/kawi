@@ -16,6 +16,7 @@ jobs:
     env:
       KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
       KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_KEY }}
       DATA_REPO: ${{ vars.KAWI_DATA_REPO || 'KawiLM/kawi-corpus' }}
       CKPT_REPO: ${{ vars.KAWI_CKPT_REPO || 'KawiLM/kawi-100m-ckpt' }}
       CONFIG: ${{ vars.KAWI_CONFIG || 'configs/kawi-100m.yaml' }}
