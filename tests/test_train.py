@@ -141,3 +141,43 @@ def test_load_config_vocab_auto_from_meta(tmp_path):
     p.write_text(yaml.safe_dump(cfg))
     mcfg, _ = load_config(p)
     assert mcfg.vocab_size == 400
+
+
+def test_eval_sebelum_save_pada_step_sama(tmp_path, shard_dir, tokenizer_dir):
+    """eval_every=100, save_every=250: best_val di ckpt harus = min val yang terlihat."""
+    import json
+
+    import torch
+
+    from kawi.model import KawiConfig
+    from kawi.train import TrainConfig, train
+
+    m = KawiConfig(vocab_size=400, dim=48, n_layers=2, n_heads=4, n_kv_heads=2, ffn_dim=128, max_seq_len=64)
+    t = TrainConfig(data_dir=str(shard_dir), tokenizer=str(tokenizer_dir), out_dir=str(tmp_path / "run"),
+                    micro_batch=4, grad_accum=1, max_steps=250, eval_every=100, eval_tokens=2000,
+                    save_every=250, log_every=50)
+    s = train(m, t)
+    ck = torch.load(tmp_path / "run" / "ckpt.pt", map_location="cpu", weights_only=False)
+    vals = [r["val_loss"] for r in map(json.loads, (tmp_path / "run" / "log.jsonl").read_text().splitlines())
+            if "val_loss" in r]
+    assert vals and round(ck["extra"]["best_val"], 4) == min(vals) == round(s["best_val"], 4)
+
+
+def test_eval_sebelum_save_final_ketika_dihentikan_waktu(tmp_path, shard_dir, tokenizer_dir):
+    """Berhenti karena max_minutes: eval final harus sebelum _save() agar best_val ckpt tak basi."""
+    import math
+
+    from kawi.model import KawiConfig
+    from kawi.train import TrainConfig, train
+
+    m = KawiConfig(vocab_size=400, dim=48, n_layers=2, n_heads=4, n_kv_heads=2, ffn_dim=128, max_seq_len=64)
+    t = TrainConfig(data_dir=str(shard_dir), tokenizer=str(tokenizer_dir), out_dir=str(tmp_path / "run"),
+                    micro_batch=4, grad_accum=1, max_steps=50, eval_every=100, eval_tokens=2000,
+                    save_every=250, log_every=1, max_minutes=1e-5)
+    s = train(m, t)
+    assert s["stop"] == "time_budget"
+    import torch
+
+    ck = torch.load(tmp_path / "run" / "ckpt.pt", map_location="cpu", weights_only=False)
+    assert math.isfinite(ck["extra"]["best_val"]), "best_val di ckpt.pt basi: save terjadi sebelum eval final"
+    assert ck["extra"]["best_val"] == s["best_val"]

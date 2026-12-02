@@ -377,15 +377,20 @@ def train(mcfg: KawiConfig, tc: TrainConfig, resume: bool = False) -> dict:
             stop_reason = "nan" if flag == 2 else "time_budget"
             break
 
-    _save()
-    # Eval final ketika berhenti di luar jadwal (batas waktu / NaN) supaya val loss
-    # sesi terakhir tetap tercatat di summary, tidak hilang bersama checkpoint.
+    # Eval final sebelum _save() supaya ckpt.pt selalu memuat best_val termutakhir,
+    # juga ketika berhenti di luar jadwal (batas waktu / NaN) — urutan eval sebelum
+    # save pada step yang sama dijaga, perilaku eval_every == save_every tak berubah.
     if val_loader is not None and master and stop_reason != "max_steps":
         last_val = evaluate(raw_model, val_loader, tc.micro_batch, tc.eval_tokens, device, ctx)
+        rec = {"step": step, "val_loss": round(last_val, 4)}
+        print(json.dumps(rec))
+        log.write(json.dumps(rec) + "\n")
+        log.flush()
         if math.isfinite(last_val) and last_val < best_val:
             best_val = last_val
             save_checkpoint(out / "best.pt", raw_model, None, None, step, mcfg, tc, {"val_loss": last_val},
                             half_weights=True)
+    _save()
     if tc.mode == "sft" and master:
         save_checkpoint(out / "best.pt", raw_model, None, None, step, mcfg, tc, {}, half_weights=True)
     if log:
