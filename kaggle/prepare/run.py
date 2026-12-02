@@ -16,6 +16,11 @@ import os
 import subprocess
 import sys
 
+# Kaggle + Python 3.13: backend Xet di huggingface_hub sering gagal dengan
+# "[Errno 9] Bad file descriptor" saat streaming parquet. Pakai HTTP biasa.
+os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
+os.environ.setdefault("HF_HUB_ENABLE_HF_TRANSFER", "0")
+
 TMP = "/kaggle/tmp" if os.path.isdir("/kaggle/tmp") else "/tmp"
 
 
