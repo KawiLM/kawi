@@ -74,7 +74,7 @@ def to_messages(record: dict, system: str | None = None) -> list[dict]:
         if m.get("reasoning"):
             m["reasoning"] = strip_special(normalize_text(str(m["reasoning"]), code=True))
 
-    if system and msgs[0]["role"] != "system":
+    if system and msgs and msgs[0]["role"] != "system":
         msgs.insert(0, {"role": "system", "content": system})
     return msgs
 

@@ -101,3 +101,15 @@ def test_iter_clean_docs_drops_contaminated():
     out = list(iter_clean_docs(docs, min_chars=20, require_indonesian=False, stats=stats, decontam=dec))
     assert len(out) == 1 and "soto" in out[0]["text"]
     assert stats.get("kontaminasi") == 1
+
+
+def test_to_messages_empty_messages_no_indexerror():
+    """T-01: record {"messages": []} + system tidak boleh IndexError."""
+    from kawi.data.clean import clean_records, to_messages
+
+    msgs = to_messages({"messages": []}, system="x")
+    assert msgs == []
+    stats = {}
+    out = list(clean_records([{"messages": []}], system="x", stats=stats))
+    assert out == []
+    assert sum(stats.values()) == 1  # record kosong masuk statistik
