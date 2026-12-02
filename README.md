@@ -17,7 +17,6 @@ semuanya ada di repo ini.
 Model pertama, Kawi-100M: decoder-only gaya Llama (RMSNorm, RoPE, SwiGLU, GQA),
 100 juta parameter, konteks 2048, tokenizer BPE 32k buatan sendiri.
 Target HumanEval pass@1 beberapa persen — realistis untuk ukuran ini.
-Rencana lengkap dan tahapan: [docs/PLAN.md](docs/PLAN.md), [docs/roadmap.md](docs/roadmap.md).
 
 ## Coba
 
