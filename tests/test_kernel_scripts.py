@@ -26,3 +26,33 @@ def test_eval_json_uploaded_separately():
     ckpt_upload = src.index('upload(["ckpt.pt"')
     eval_upload = src.index('upload(["eval.json"]')
     assert ckpt_upload < eval_upload, "eval.json harus diunggah sebagai langkah terpisah setelah checkpoint"
+
+
+def _extract_func(name):
+    """Ekstrak satu fungsi dari run.py (script Kaggle) tanpa mengeksekusi seluruh modul."""
+    import ast
+
+    tree = ast.parse(src)
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name == name:
+            ns = {"json": __import__("json"), "Path": Path, "print": print}
+            exec(compile(ast.Module(body=[node], type_ignores=[]), "<run.py>", "exec"), ns)
+            return ns[name]
+    raise AssertionError(f"fungsi {name} harus ada di kaggle/pretrain/run.py")
+
+
+def test_load_summary_safe_against_corrupt_file(tmp_path):
+    """T-16: pembacaan summary.json tidak boleh KeyError saat berkas hilang/rusak."""
+    load_summary = _extract_func("load_summary")
+
+    assert load_summary(tmp_path / "tidak-ada.json") is None
+    bad = tmp_path / "summary.json"
+    bad.write_text("{bukan json")
+    assert load_summary(bad) is None
+    bad.write_text('{"bukan_step": 3}')
+    assert load_summary(bad) is None  # field 'step' hilang
+    bad.write_text('{"step": "banyak"}')
+    assert load_summary(bad) is None  # step bukan angka
+    good = tmp_path / "ok.json"
+    good.write_text('{"step": 120}')
+    assert load_summary(good) == {"step": 120}

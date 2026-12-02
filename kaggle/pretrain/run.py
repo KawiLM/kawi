@@ -52,6 +52,28 @@ import yaml  # noqa: E402
 from huggingface_hub import HfApi, snapshot_download  # noqa: E402
 
 api = HfApi()
+
+
+def load_summary(path, required=("step",)):
+    """Baca summary.json dengan aman; kembalikan dict, atau None bila hilang/rusak.
+
+    Berkas rusak atau field wajib (mis. 'step') hilang/tipe salah tidak boleh memicu
+    KeyError/JSONDecodeError: cukup dianggap tidak ada, pesannya menyebut path dan field.
+    """
+    try:
+        data = json.loads(Path(path).read_text())
+    except (OSError, ValueError) as e:
+        print(f"summary {path} tidak terbaca ({e}); dianggap tidak ada", flush=True)
+        return None
+    if not isinstance(data, dict):
+        print(f"summary {path} rusak: bukan objek JSON; dianggap tidak ada", flush=True)
+        return None
+    missing = [k for k in required if k not in data or not isinstance(data[k], (int, float))]
+    if missing:
+        print(f"summary {path} rusak: field {missing} hilang / bukan angka; dianggap tidak ada", flush=True)
+        return None
+    return data
+
 api.create_repo(CKPT_REPO, private=True, exist_ok=True)
 data = Path(TMP) / "data"
 snapshot_download(DATA_REPO, repo_type="dataset", local_dir=data, allow_patterns=["tokenizer/*", "shards/*"])
@@ -63,11 +85,10 @@ files = {f for f in api.list_repo_files(CKPT_REPO)}
 for f in ("ckpt.pt", "best.pt", "log.jsonl", "summary.json"):
     if f in files:
         api.hf_hub_download(CKPT_REPO, f, local_dir=out)
-if (out / "summary.json").exists():
-    prev = json.loads((out / "summary.json").read_text())
-    if prev["step"] >= cfg["train"]["max_steps"]:
-        print(f"pretraining sudah selesai di step {prev['step']}; tidak ada yang dijalankan")
-        sys.exit(0)
+prev = load_summary(out / "summary.json")
+if prev is not None and prev["step"] >= cfg["train"]["max_steps"]:
+    print(f"pretraining sudah selesai di step {prev['step']}; tidak ada yang dijalankan")
+    sys.exit(0)
 
 from kawi.data.shards import source_of  # noqa: E402
 
