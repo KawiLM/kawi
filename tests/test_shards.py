@@ -26,3 +26,30 @@ def test_shards_and_loader(shard_dir):
     val = TokenLoader(shard_dir, "val", seq_len=32)
     batches = list(val.sequential(4, max_tokens=320))
     assert sum(b[0].shape[0] for b in batches) == 10
+
+
+def test_val_shard_has_no_fim_or_metadata(tmp_path_factory, tokenizer_dir):
+    """Dokumen val tidak boleh kena FIM maupun metadata repo (token spesial 7-11)."""
+    import sys
+    from pathlib import Path
+
+    import numpy as np
+
+    sys.path.insert(0, str(Path(__file__).parent))
+    from conftest import make_code  # noqa: E402
+
+    from kawi.data.shards import build_shards
+    from kawi.tokenizer import KawiTokenizer
+
+    out = tmp_path_factory.mktemp("shards_fim")
+    tok = KawiTokenizer(tokenizer_dir)
+    meta = build_shards(make_code(40), tok, out, val_every=3, min_chars=20, kind="code",
+                        fim_rate=1.0, meta_rate=1.0, dedup=False)
+    assert meta["val"]["docs"] > 0 and meta["fim_docs"] > 0
+    for shard in sorted(out.glob("val_*.bin")):
+        ids = np.fromfile(shard, dtype=np.uint16)
+        assert len(ids) > 0
+        for special in (7, 8, 9, 10, 11):  # fim_prefix/middle/suffix, repo_name, file_sep
+            assert special not in ids, f"token spesial {special} bocor ke shard val"
+    train_ids = np.concatenate([np.fromfile(f, dtype=np.uint16) for f in sorted(out.glob("train_*.bin"))])
+    assert 7 in train_ids, "train harus tetap berisi FIM"

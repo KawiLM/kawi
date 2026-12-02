@@ -155,9 +155,13 @@ def build_shards(
     i = 0
     n_fim = 0
 
-    def _segments(d: dict) -> list[tuple[str, int | None]]:
+    def _segments(d: dict, is_val: bool) -> list[tuple[str, int | None]]:
+        """Segment dokumen. Dokumen val tidak diberi FIM maupun metadata repo supaya
+        distribusi data valid tetap bersih (FIM hanya untuk melatih, bukan mengukur)."""
         nonlocal n_fim
         segs: list[tuple[str, int | None]] = []
+        if is_val:
+            return [(d["text"], None)]
         if kind == "code" and meta_rate and rng.random() < meta_rate:
             segs += metadata_header(d.get("repo"), d.get("path"))
         if kind == "code" and fim_rate and rng.random() < fim_rate:
@@ -169,14 +173,15 @@ def build_shards(
 
     def _flush_batch():
         nonlocal i
-        all_segs = [_segments(d) for d in batch]
-        flat = [t for segs in all_segs for t, _ in segs]
+        # split diputuskan SEBELUM transformasi FIM/metadata
+        splits = ["val" if (i + k) % val_every == val_every - 1 else "train" for k in range(len(batch))]
+        segs_all = [_segments(d, s == "val") for d, s in zip(batch, splits, strict=True)]
+        flat = [t for segs in segs_all for t, _ in segs]
         encoded = iter(tokenizer.encode_batch(flat))
-        for d, segs in zip(batch, all_segs, strict=True):
+        for d, s, segs in zip(batch, splits, segs_all, strict=True):
             ids = segments_to_ids(segs, lambda texts: [next(encoded) for _ in texts])
-            split = "val" if i % val_every == val_every - 1 else "train"
-            writers[split].add([1, *ids, 2], len(d["text"].encode("utf-8")))
-            i += 1
+            writers[s].add([1, *ids, 2], len(d["text"].encode("utf-8")))
+        i += len(batch)
         batch.clear()
 
     for doc in iter_clean_docs(texts, stats=stats, kind=kind, **clean_kwargs):
