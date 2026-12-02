@@ -36,8 +36,8 @@ _NAMA_LAMA = "".join(("la", "uca"))
 
 
 def test_tanpa_nama_lama_di_file_tertrack():
-    """Nama lama tidak boleh ada di file ter-track kecuali CHANGELOG (sejarah) dan docs/brand (A5)."""
-    allowed_prefixes = ("CHANGELOG.md", "docs/brand/", "tests/")  # tests/ boleh memuat literal nama lama untuk negasi
+    """Nama lama tidak boleh ada di file ter-track kecuali CHANGELOG (sejarah)."""
+    allowed_prefixes = ("CHANGELOG.md", "tests/")  # tests/ boleh memuat literal nama lama untuk negasi
     tracked = _tracked()
     for name in sorted(tracked):
         if name.startswith(allowed_prefixes):
@@ -47,17 +47,6 @@ def test_tanpa_nama_lama_di_file_tertrack():
             continue
         text = path.read_text(encoding="utf-8", errors="ignore")
         assert _NAMA_LAMA not in text.lower(), f"sisa nama lama di {name}"
-
-
-@pytest.mark.xfail(strict=False, reason="menunggu A5: aset brand sedang di-rename")
-def test_aset_brand_yang_dirujuk_brand_md_ada():
-    """Setiap path aset yang dirujuk docs/brand/BRAND.md harus ada di docs/brand/assets/."""
-    brand = (_ROOT / "docs" / "brand" / "BRAND.md").read_text(encoding="utf-8")
-    refs = set(re.findall(r"assets/([\w./-]+\.(?:png|svg|jpg))", brand))
-    assert refs, "BRAND.md tidak merujuk aset apa pun"
-    assets = {p.name for p in (_ROOT / "docs" / "brand" / "assets").iterdir() if p.is_file()}
-    hilang = refs - assets
-    assert not hilang, f"aset dirujuk tapi tidak ada: {sorted(hilang)}"
 
 
 def test_versi_konsisten_dengan_pyproject():

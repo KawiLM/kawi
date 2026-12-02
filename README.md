@@ -78,7 +78,7 @@ data/             script penyiapan sumber data
 eval/             tugas evaluasi (kode, pilihan ganda, golden set)
 kaggle/           kernel untuk prepare dan pretraining di Kaggle
 scripts/          script pendukung
-docs/             dokumentasi arsitektur, evaluasi, brand
+docs/             dokumentasi arsitektur & evaluasi
 tests/            test pytest
 ```
 
