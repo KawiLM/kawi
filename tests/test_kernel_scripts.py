@@ -110,4 +110,3 @@ def test_prepare_no_retrain_when_tokenizer_ready():
     i_else = srcp.index("else:", i_ready)
     i_train = srcp.index("train_tokenizer(")
     assert i_ready < i_else < i_train, "train_tokenizer harus hanya di cabang gagal-unduh"
-(Perketat try unduhan tokenizer & STAGE=tokenizer exit dua cabang)
