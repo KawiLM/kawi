@@ -1,13 +1,15 @@
 # Setup otomasi
 
 Semua komputasi berat jalan di Kaggle (gratis). GitHub Actions hanya mengirim kernel,
-dan Hugging Face menyimpan data, checkpoint, dan rilis.
+dan Hugging Face menyimpan data, checkpoint, dan rilis. Ikuti langkah-langkah di bawah
+berurutan; kalau ada yang macet, cek dulu bagian yang paling sering ketemu: token
+Hugging Face dan Terms of Use yang belum diterima.
 
 ## 1. Akun & token
 
 1. Hugging Face: buat token **write** di https://huggingface.co/settings/tokens.
    Lalu buka https://huggingface.co/datasets/bigcode/starcoderdata, login, dan **terima Terms of
-   Use**. Ini wajib sebelum sesi pertama, karena sampel tokenizer dan bagian `code-*`/`git-*`
+   Use**. Lakukan ini sebelum sesi pertama, karena sampel tokenizer dan bagian `code-*`/`git-*`
    membaca StarCoderData (dataset gated).
 2. Kaggle: verifikasi nomor HP (wajib untuk GPU & internet), lalu buat API token di
    https://www.kaggle.com/settings (file `kaggle.json`).
@@ -49,7 +51,7 @@ Data disimpan di dataset HF privat `KawiLM/kawi-corpus` (dibuat otomatis).
    Actions > `release` > version `0.3.0`, stage `base`. Rilis publik ke `KawiLM/kawi-100m`.
 
 Setiap akhir sesi pretraining, `eval.json` berisi bpb per sumber, pass@1 HumanEval/MBPP, dan
-akurasi MMLU bidang teknik (`knowledge`). Manual:
+akurasi MMLU bidang teknik (`knowledge`). Kalau mau menghitung MMLU manual:
 
 ```bash
 kawi eval-mc --ckpt artifacts/kawi-100m/best.pt --tokenizer artifacts/tokenizer \
@@ -58,7 +60,7 @@ kawi eval-mc --ckpt artifacts/kawi-100m/best.pt --tokenizer artifacts/tokenizer 
 
 ## 5. SFT (tahap instruct)
 
-Untuk saat ini dijalankan manual di notebook Kaggle GPU:
+Untuk saat ini SFT dijalankan manual di notebook Kaggle GPU:
 
 ```bash
 kawi prep-sft data/raw/instruksi.jsonl --out-dir data/processed/sft
@@ -70,14 +72,16 @@ kawi eval-code --ckpt artifacts/kawi-100m-sft/best.pt --tasks humaneval,mbpp \
            --out artifacts/kawi-100m-sft/eval.json
 ```
 
-Format data SFT dijelaskan di [data/README.md](../data/README.md). Unggah `ckpt.pt` + `eval.json`
+Perhatikan komentar di baris `kawi train` di atas: pakai `ckpt.pt`, bukan `best.pt`. Format
+data SFT dijelaskan di [data/README.md](../data/README.md). Unggah `ckpt.pt` + `eval.json`
 ke `KawiLM/kawi-100m-instruct-v2-ckpt`, lalu jalankan `release` dengan stage `instruct`.
 
 ## 6. Ablasi Kawi-20M
 
-Setelah data siap, eksperimen kecil bisa dijalankan dengan mengisi variable `KAWI_CONFIG` =
+Setelah data siap, kamu bisa menjalankan eksperimen kecil: isi variable `KAWI_CONFIG` =
 `configs/kawi-20m.yaml` dan `KAWI_CKPT_REPO` = repo checkpoint terpisah (mis.
-`aryasep-a/kawi-20m-ablasi-ckpt`), lalu menjalankan `pretrain`. Kembalikan variable setelah selesai.
+`aryasep-a/kawi-20m-ablasi-ckpt`), lalu jalankan `pretrain`. Jangan lupa kembalikan
+variable-nya setelah selesai.
 
 ## 7. Versi minimum efektif
 

@@ -2,17 +2,18 @@
 
 ## Kenapa gaya Llama
 
-Kawi ditulis dari nol di PyTorch (`src/kawi/model/model.py`, ~200 baris), tetapi nama
-modul dan konvensinya mengikuti `LlamaForCausalLM`:
+Aku menulis Kawi dari nol di PyTorch (`src/kawi/model/model.py`, ~200 baris), tetapi nama
+modul dan konvensinya sengaja kutiru dari `LlamaForCausalLM`. Alasannya sederhana:
 
 - **RMSNorm** pre-norm, **SwiGLU** MLP, **RoPE** (konvensi `rotate_half`), tanpa bias.
 - **GQA** (12 head query, 4 head KV): KV cache 3x lebih kecil, inferensi lebih ringan.
 - **Embedding di-tie** dengan `lm_head`: hemat 24,6 juta parameter pada vocab 32k.
 - Inisialisasi normal 0,02; proyeksi residual (`o_proj`, `down_proj`) diskalakan `1/sqrt(2L)`.
 
-Akibatnya bobot Kawi bisa langsung dipakai ekosistem yang sudah ada (transformers,
-llama.cpp, Ollama, vLLM) tanpa kode khusus. `tests/test_pipeline.py` memastikan logit hasil
-ekspor sama dengan model asli (toleransi 1e-4) dan template chat-nya identik.
+Dengan mengikuti konvensi yang sama, bobot Kawi bisa langsung dipakai ekosistem yang
+sudah ada (transformers, llama.cpp, Ollama, vLLM) tanpa kode khusus.
+`tests/test_pipeline.py` memastikan logit hasil ekspor sama dengan model asli
+(toleransi 1e-4) dan template chat-nya identik.
 
 ## Tokenizer
 
@@ -66,19 +67,21 @@ nama bagian (`py-p00` -> `py`). Rincian sumber di [data/README.md](../data/READM
 | Sesi | 650 menit, 2x seminggu |
 
 Throughput nyata di 2x T4 belum diukur. Sesi pertama mencatat `tok_s` di `log.jsonl`;
-dari situ hitung ulang: `minggu = 5,24e9 / (tok_s x 39.000 detik x 2 sesi)`. Kalau terlalu
-lambat, turunkan `max_steps` (mis. 6.000 = 3,1 miliar token, masih di atas rasio Chinchilla
-~20 token/parameter) daripada mengecilkan model.
+dari situ hitung ulang: `minggu = 5,24e9 / (tok_s x 39.000 detik x 2 sesi)`. Kalau ternyata
+terlalu lambat, turunkan `max_steps` (mis. 6.000 = 3,1 miliar token, masih di atas rasio
+Chinchilla ~20 token/parameter) daripada mengecilkan model.
 
-Kalau ternyata kuota Kaggle menghitung T4x2 sebagai dua kali jam GPU, ubah jadwal
-`pretrain.yml` ke sekali seminggu.
+Satu kemungkinan lagi: kalau kuota Kaggle ternyata menghitung T4x2 sebagai dua kali jam
+GPU, ubah jadwal `pretrain.yml` ke sekali seminggu.
 
 ## Kawi-20M (ablasi)
 
 `configs/kawi-20m.yaml`: dim 384, 6 layer, 6 head (2 KV), konteks 1024, 21,73 juta parameter,
-3.000 step x 262.144 token (~0,8 miliar). Dipakai untuk menguji satu perubahan resep per sesi.
+3.000 step x 262.144 token (~0,8 miliar). Model kecil ini kutiupakai untuk menguji satu
+perubahan resep per sesi — kalau hasilnya buruk, kerugiannya murah.
 
 ## Evaluasi
 
-Lihat [evaluation.md](evaluation.md): bpb per sumber, HumanEval/MBPP pass@k berbasis eksekusi,
-golden set SE, dan gerbang rilis (`kawi gate`) yang juga menolak rilis bila pass@1 turun.
+Rinciannya di [evaluation.md](evaluation.md): bpb per sumber, HumanEval/MBPP pass@k
+berbasis eksekusi, golden set SE, dan gerbang rilis (`kawi gate`) yang juga menolak
+rilis bila pass@1 turun.

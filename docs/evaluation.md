@@ -1,7 +1,8 @@
 # Evaluasi Kawi
 
-Prinsip: setiap angka bisa diulang dengan satu perintah, dan benchmark tidak pernah masuk data
-latihan (dekontaminasi 13-gram terhadap HumanEval, MBPP, dan MMLU bidang teknik saat `prepare`).
+Prinsipku sederhana: setiap angka harus bisa diulang dengan satu perintah, dan benchmark
+tidak pernah boleh masuk data latihan (dekontaminasi 13-gram terhadap HumanEval, MBPP,
+dan MMLU bidang teknik saat `prepare`).
 
 ## Yang sudah berjalan
 
@@ -43,7 +44,8 @@ dengan [rubrik](../data/eval/rubric.md).
 
 ## Pembanding
 
-CodeParrot-small (110M, ~30 miliar token) mencapai HumanEval pass@1 3,80%, Codex-300M 13,17%
+Sebagai patokan: CodeParrot-small (110M, ~30 miliar token) mencapai HumanEval pass@1 3,80%,
+Codex-300M 13,17%
 ([README CodeParrot](https://github.com/huggingface/transformers-research-projects/blob/main/codeparrot/README.md)).
-Kawi-100M dengan ~5 miliar token wajar berada di kisaran 2-5%. Angka ini sengaja ditulis di
-depan supaya kemajuan dinilai dari tren, bukan dari harapan.
+Kawi-100M dengan ~5 miliar token wajar berada di kisaran 2-5%. Aku sengaja menulis angka
+ini di depan supaya kemajuan dinilai dari tren, bukan dari harapan.
