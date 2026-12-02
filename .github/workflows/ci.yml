@@ -41,3 +41,28 @@ jobs:
           python -c "import json; e=json.load(open('eval.json')); assert 'by_source' in e and 'smoke_code' in e['code'] and 'knowledge' in e, e.keys()"
           kawi generate --ckpt artifacts/tiny/run/best.pt --tokenizer artifacts/tiny/tokenizer --prompt "def add(a, b):" --max-new-tokens 20
           kawi generate --ckpt artifacts/tiny/run/best.pt --tokenizer artifacts/tiny/tokenizer --prompt "def add(a, b):" --suffix "    return c" --max-new-tokens 20
+
+  smoke-ddp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install (torch CPU)
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[dev]"
+      - name: Siapkan data, tokenizer & SFT tiny
+        run: |
+          mkdir -p artifacts/tiny
+          python -c "import sys,json; sys.path.insert(0,'tests'); from conftest import make_corpus, make_code; open('corpus.jsonl','w').write(''.join(json.dumps({'text':d})+'\n' for d in make_corpus(1500, 1))); open('code.jsonl','w').write(''.join(json.dumps({'text':d})+'\n' for d in make_code(600, 1))); rows=[{'messages':[{'role':'user','content':'jelaskan: '+d.strip().split('. ')[0][:40]},{'role':'assistant','content':d.strip().split('. ')[0][:40]+'. jawaban uji SFT.'}]} for d in make_corpus(24,1)]; open('artifacts/tiny/sft.jsonl','w').write(''.join(json.dumps(r)+'\n' for r in rows))"
+          kawi tokenizer corpus.jsonl code.jsonl --vocab-size 512 --out artifacts/tiny/tokenizer
+          kawi prepare corpus.jsonl --tokenizer artifacts/tiny/tokenizer --out artifacts/tiny/data --min-chars 50 --part id-p00
+          kawi prepare code.jsonl --tokenizer artifacts/tiny/tokenizer --out artifacts/tiny/data --min-chars 20 --part py-p00 --kind code --fim-rate 0.5
+      - name: Pretrain DDP 2 proses (20 step)
+        run: torchrun --standalone --nproc_per_node=2 -m kawi.cli train --config configs/kawi-tiny.yaml --max-steps 20
+      - name: Resume DDP 2 proses (sampai 40 step)
+        run: torchrun --standalone --nproc_per_node=2 -m kawi.cli train --config configs/kawi-tiny.yaml --resume --max-steps 40
+      - name: SFT DDP 2 proses (init dari ckpt.pt)
+        run: torchrun --standalone --nproc_per_node=2 -m kawi.cli train --config configs/kawi-tiny-sft.yaml

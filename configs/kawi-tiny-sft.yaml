@@ -1,0 +1,24 @@
+# Model mini SFT untuk uji cepat di CPU (CI / laptop). Bukan untuk dirilis.
+model:
+  vocab_size: auto
+  dim: 64
+  n_layers: 2
+  n_heads: 4
+  n_kv_heads: 2
+  ffn_dim: 192
+  max_seq_len: 128
+train:
+  mode: sft
+  sft_path: artifacts/tiny/sft.jsonl
+  tokenizer: artifacts/tiny/tokenizer
+  out_dir: artifacts/tiny/run        # lanjut checkpoint pretrain tiny
+  init_from: artifacts/tiny/run/ckpt.pt
+  micro_batch: 4
+  grad_accum: 1
+  max_steps: 20
+  lr: 1.0e-4
+  min_lr: 1.0e-5
+  warmup_steps: 2
+  eval_every: 100
+  save_every: 10
+  log_every: 5
