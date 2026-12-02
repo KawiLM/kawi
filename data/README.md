@@ -72,7 +72,13 @@ pakai `--require-indonesian` untuk menyaring contoh Indonesia saja.
 48 prompt, 25 kategori: `jelaskan_kode`, `tulis_kode`, `debugging`, `refactor`, `code_review`,
 `unit_test`, `konsep`, `multi_file`, `penalaran`, `format`, `keamanan`, `desain_sistem`, `desain_api`,
 `database`, `jaringan`, `linux`, `devops`, `cloud`, `audit_keamanan`, `optimasi`, `machine_learning`,
-`arsitektur_komputer`, `maintenance`, `evaluasi`, `analisis`. `domain` memetakan prompt ke 12 bidang. `expect_indonesian` default true; prompt Inggris
+`arsitektur_komputer`, `maintenance`, `evaluasi`, `analisis`. `domain` memetakan prompt ke 12 bidang,
+semua 48 item wajib punya `domain` dari enum berikut (didefinisikan di `src/kawi/eval/metrics.py::DOMAINS`):
+`software_development`, `security`, `database`, `networking`, `devops_cicd`, `cloud`, `ml_ai`,
+`distributed_systems`, `computer_architecture`, `algorithms`, `system_design`, `api`.
+Nilai lama yang tidak ada di enum dinormalisasi lewat tabel `DOMAIN_ALIASES` di modul yang sama
+(`linux`→`devops_cicd`, `performance`→`algorithms`, `hardware`→`computer_architecture`).
+`expect_indonesian` default true; prompt Inggris
 memakai `false`.
 
 Spesifikasi `format`: `list`, `numbered`, `table`, `json`, `code` (ada blok kode),

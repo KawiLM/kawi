@@ -1,10 +1,12 @@
 import json
+from pathlib import Path
 
 import pytest
 
 from kawi.cli import main
 from kawi.eval import aggregate, check_format, gate, is_refusal, score_item
 from kawi.eval.lm import run_golden
+from kawi.eval.metrics import DOMAIN_ALIASES, DOMAINS
 
 
 def test_check_format():
@@ -62,3 +64,32 @@ def test_cli_prep_sft(tmp_path):
     stats = json.loads((out / "stats.json").read_text())
     assert stats["kontaminasi_dibuang"] == 1
     assert stats["train"] + stats["validation"] == 30
+
+
+GOLDEN = []
+for _line in (Path(__file__).resolve().parents[1] / "data" / "eval" / "golden.jsonl").read_text().splitlines():
+    if _line.strip():
+        GOLDEN.append(json.loads(_line))
+
+
+def test_golden_inventory():
+    assert len(GOLDEN) == 48
+    ids = [item["id"] for item in GOLDEN]
+    assert len(set(ids)) == len(ids), "id golden set harus unik"
+
+
+def test_golden_domain_enum():
+    for item in GOLDEN:
+        assert "domain" in item, f"item {item['id']} tanpa domain"
+        assert item["domain"] in DOMAINS, f"domain di luar enum: {item['id']} -> {item['domain']}"
+
+
+def test_golden_domain_coverage():
+    terpakai = {item["domain"] for item in GOLDEN}
+    assert terpakai == set(DOMAINS), f"enum tidak terpakai: {sorted(set(DOMAINS) - terpakai)}"
+
+
+def test_golden_domain_aliases():
+    """Semua alias lama harus menunjuk ke nilai enum yang valid dan tidak menimpa enum."""
+    assert set(DOMAIN_ALIASES.values()) <= set(DOMAINS)
+    assert not (set(DOMAIN_ALIASES) & set(DOMAINS))

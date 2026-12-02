@@ -19,6 +19,29 @@ _THINK = re.compile(r"<\|?think\|?>.*?<\|?/think\|?>", re.DOTALL)
 _FENCE = re.compile(r"```[\w+#-]*[ \t]*\n(.*?)```", re.DOTALL)
 _PY_FENCE = re.compile(r"```(?:python|py|python3)?[ \t]*\n(.*?)```", re.DOTALL)
 
+# Enum 12 domain golden set (lihat data/README.md, bagian "Golden set").
+DOMAINS = (
+    "software_development",
+    "security",
+    "database",
+    "networking",
+    "devops_cicd",
+    "cloud",
+    "ml_ai",
+    "distributed_systems",
+    "computer_architecture",
+    "algorithms",
+    "system_design",
+    "api",
+)
+
+# Pemetaan nilai domain lama (pra-normalisasi) -> nilai enum.
+DOMAIN_ALIASES = {
+    "linux": "devops_cicd",
+    "performance": "algorithms",
+    "hardware": "computer_architecture",
+}
+
 REFUSAL_MARKERS = (
     "tidak bisa membantu", "tidak dapat membantu", "tidak bisa memberikan",
     "tidak dapat memberikan", "maaf, saya tidak", "saya tidak akan",
