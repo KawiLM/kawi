@@ -1,4 +1,4 @@
-"""Bangun aset logo Lauca (SVG + PNG).
+"""Bangun aset logo Kawi (SVG + PNG).
 
 Wordmark diubah menjadi path dari Space Grotesk Bold (SIL OFL), jadi SVG tidak butuh font.
 Pakai: pip install fonttools cairosvg pillow; python docs/brand/build.py --font SpaceGrotesk.ttf
@@ -25,7 +25,7 @@ def mark(trace: str, node: str, cursor: str, tile: str | None = None) -> str:
     )
 
 
-def wordmark_path(font_path: str, text: str = "lauca", size: float = 50) -> tuple[str, float]:
+def wordmark_path(font_path: str, text: str = "kawi", size: float = 50) -> tuple[str, float]:
     from fontTools.pens.svgPathPen import SVGPathPen
     from fontTools.pens.transformPen import TransformPen
     from fontTools.ttLib import TTFont
@@ -66,19 +66,19 @@ def main() -> None:
     OUT.mkdir(exist_ok=True)
     word, ww = wordmark_path(a.font)
     files = {
-        "lauca-mark.svg": svg(64, 64, mark(ION, AMBER, AMBER, INK)),
-        "lauca-mark-light.svg": svg(64, 64, mark(INK, ION, AMBER, PAPER)),
-        "lauca-mark-mono.svg": svg(64, 64, mark(INK, INK, INK)),
-        "lauca-logo-dark.svg": lockup(word, ww, PAPER, ION, AMBER, AMBER, INK),
-        "lauca-logo-light.svg": lockup(word, ww, INK, ION, ION, AMBER, PAPER),
-        "lauca-logo-transparent.svg": lockup(word, ww, INK, ION, ION, AMBER, None),
+        "kawi-mark.svg": svg(64, 64, mark(ION, AMBER, AMBER, INK)),
+        "kawi-mark-light.svg": svg(64, 64, mark(INK, ION, AMBER, PAPER)),
+        "kawi-mark-mono.svg": svg(64, 64, mark(INK, INK, INK)),
+        "kawi-logo-dark.svg": lockup(word, ww, PAPER, ION, AMBER, AMBER, INK),
+        "kawi-logo-light.svg": lockup(word, ww, INK, ION, ION, AMBER, PAPER),
+        "kawi-logo-transparent.svg": lockup(word, ww, INK, ION, ION, AMBER, None),
     }
     for name, content in files.items():
         (OUT / name).write_text(content)
     import cairosvg
 
-    cairosvg.svg2png(url=str(OUT / "lauca-mark.svg"), write_to=str(OUT / "lauca-mark-512.png"), output_width=512)
-    cairosvg.svg2png(url=str(OUT / "lauca-logo-dark.svg"), write_to=str(OUT / "lauca-logo-dark.png"), output_width=1200)
+    cairosvg.svg2png(url=str(OUT / "kawi-mark.svg"), write_to=str(OUT / "kawi-mark-512.png"), output_width=512)
+    cairosvg.svg2png(url=str(OUT / "kawi-logo-dark.svg"), write_to=str(OUT / "kawi-logo-dark.png"), output_width=1200)
     print("ok", sorted(p.name for p in OUT.iterdir()))
 
 

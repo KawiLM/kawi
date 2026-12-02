@@ -2,7 +2,7 @@
 
 ![Lembar brand Kawi](assets/kawi-brand-sheet.png)
 
-Visi, misi, dan prinsip teknis ada di [PLAN.md](../PLAN.md). Dokumen ini mengatur cara Kawi
+Dokumen ini mengatur cara Kawi
 tampil: nama, suara, logo, warna, tipografi, ikon, dan fotografi.
 
 ## 1. Inti identitas
@@ -22,7 +22,7 @@ Keluarga model:
 |---|---|
 | Kawi Base | model hasil pretraining (melengkapi kode dan teks, FIM) |
 | Kawi Instruct | Base + instruction tuning dwibahasa untuk 10 kemampuan engineering |
-| Kawi Agent | Instruct + penggunaan alat (terminal, file, test), lihat [agent.md](../agent.md) |
+| Kawi Agent | Instruct + penggunaan alat (terminal, file, test) |
 
 Format nama rilis: `Kawi-<ukuran>-<varian>-v<versi>`, misalnya `Kawi-100M-Instruct-v0.3`.
 Repo Hugging Face memakai huruf kecil: `KawiLM/kawi-100m-instruct`.

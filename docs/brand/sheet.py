@@ -1,4 +1,4 @@
-"""Render lembar brand Lauca. Pakai: python docs/brand/sheet.py <folder-font> (Space Grotesk, Inter, JetBrains Mono)."""
+"""Render lembar brand Kawi. Pakai: python docs/brand/sheet.py <folder-font> (Space Grotesk, Inter, JetBrains Mono)."""
 import sys
 FONTS = sys.argv[1] if len(sys.argv) > 1 else 'fonts'
 from PIL import Image, ImageDraw, ImageFont
@@ -13,11 +13,11 @@ def svgimg(p,w):
     return Image.open(io.BytesIO(cairosvg.svg2png(url=A+p,output_width=w))).convert('RGBA')
 # left dark panel
 d.rectangle([0,0,1000,560],fill=INK)
-lg=svgimg('lauca-logo-dark.svg',760); im.paste(lg,(120,140),lg)
+lg=svgimg('kawi-logo-dark.svg',760); im.paste(lg,(120,140),lg)
 d.text((120,420),"Engineering intelligence, built from first principles.",font=F('Inter',30,'Regular'),fill='#C9D1D9')
 d.text((120,462),"Kecerdasan engineering, dibangun dari dasar.",font=F('Inter',30,'Regular'),fill=ST)
-ll=svgimg('lauca-logo-light.svg',560); im.paste(ll,(1080,70),ll)
-for i,(p,bg) in enumerate([('lauca-mark.svg',None),('lauca-mark-light.svg',None),('lauca-mark-mono.svg','#FFFFFF')]):
+ll=svgimg('kawi-logo-light.svg',560); im.paste(ll,(1080,70),ll)
+for i,(p,bg) in enumerate([('kawi-mark.svg',None),('kawi-mark-light.svg',None),('kawi-mark-mono.svg','#FFFFFF')]):
     x=1100+i*280; y=330
     if bg: d.rounded_rectangle([x,y,x+180,y+180],radius=40,fill=bg,outline='#D0D7DE',width=2)
     m=svgimg(p,180); im.paste(m,(x,y),m)
@@ -42,4 +42,4 @@ d.text((1320,1030),"$ pytest -q tests/",font=mono,fill='#C9D1D9')
 d.text((1320,1068),"................",font=mono,fill="#2EA043")
 d.text((1320,1106),"48 passed in 3.21s",font=mono,fill="#2EA043")
 d.text((1290,1195),"JetBrains Mono: kode dan terminal",font=F('Inter',24,'Regular'),fill='#5B6570')
-im.save(A+'lauca-brand-sheet.png'); print('ok')
+im.save(A+'kawi-brand-sheet.png'); print('ok')
