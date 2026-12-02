@@ -1,67 +1,85 @@
 # Kawi
 
-Model bahasa AI untuk software engineering dan computer engineering, dibangun dari nol:
-autograd, arsitektur, tokenizer, dataset pipeline, pretraining, SFT, dan evaluasinya
-semuanya ada di repo ini.
+Pipeline latih model bahasa dari nol; pretraining belum dimulai.
 
-## Prinsip
+Coba cepat (butuh Python 3.10+ dan torch; lihat bagian Cara pakai):
 
-- Tanpa bobot pretrained, tanpa API AI pihak ketiga, tanpa distilasi.
-- Data hanya dari sumber berlisensi jelas, hasil eksekusi program, atau buatan model
-  sendiri yang lolos unit test.
-- Setiap kemampuan baru harus lolos gerbang evaluasi yang terukur; benchmark
-  didekontaminasi dari data latih.
+```bash
+pip install -e '.[dev,hub]'
+python -m pytest -q
+```
 
-## Rencana Model
+## Apa ini
 
-Model pertama, Kawi-100M: decoder-only gaya Llama (RMSNorm, RoPE, SwiGLU, GQA),
-100 juta parameter, konteks 2048, tokenizer BPE 32k buatan sendiri.
-Target HumanEval pass@1 beberapa persen — realistis untuk ukuran ini.
+Kawi adalah pipeline untuk melatih model bahasa gaya Llama (decoder-only dengan
+RMSNorm, RoPE, SwiGLU, GQA) sepenuhnya dari nol: autograd, arsitektur, tokenizer
+BPE, pipeline data, pretraining, SFT, evaluasi, dan ekspor semuanya ada di repo ini.
+Modelnya dwibahasa Indonesia-Inggris. Tidak ada bobot pretrained, tidak ada API
+model pihak ketiga, dan tidak ada distilasi dari model lain.
 
-## Coba
+## Status
 
-Pipeline lengkap di CPU, sekitar dua menit:
+Daftar singkat komponen yang sudah ada dan yang belum.
+
+Sudah jalan:
+
+- Tokenizer BPE dan pipeline data (pembersihan, FIM, dekontaminasi, shard).
+- Arsitektur model, pretraining dan SFT, ekspor ke format Hugging Face Llama.
+- Evaluasi bits-per-byte, evaluasi kode berbasis eksekusi, pilihan ganda, gerbang rilis.
+
+Belum:
+
+- Pretraining belum dimulai; belum ada checkpoint model yang dirilis.
+
+## Cara pakai
+
+Instalasi dan perintah utama CLI.
 
 ```bash
 pip install torch --index-url https://download.pytorch.org/whl/cpu
-pip install -e ".[dev,hub]"
+pip install -e '.[dev,hub]'
+```
 
-# korpus mini untuk demo
-python -c "import sys,json; sys.path.insert(0,'tests'); from conftest import make_corpus, make_code; \
-open('corpus.jsonl','w').write(''.join(json.dumps({'text':d})+'\n' for d in make_corpus(1500,1))); \
-open('code.jsonl','w').write(''.join(json.dumps({'text':d})+'\n' for d in make_code(600,1)))"
+Perintah CLI tersedia setelah instalasi:
 
-kawi tokenizer corpus.jsonl code.jsonl --vocab-size 512 --out artifacts/tiny/tokenizer
-kawi prepare corpus.jsonl --tokenizer artifacts/tiny/tokenizer --out artifacts/tiny/data \
-              --min-chars 50 --part id-p00
-kawi prepare code.jsonl --tokenizer artifacts/tiny/tokenizer --out artifacts/tiny/data \
-              --min-chars 20 --part py-p00 --kind code --fim-rate 0.5
-kawi train --config configs/kawi-tiny.yaml
-kawi generate --ckpt artifacts/tiny/run/best.pt --tokenizer artifacts/tiny/tokenizer \
+```bash
+kawi tokenizer  # latih tokenizer BPE dari korpus
+kawi prepare    # bersihkan + tokenisasi korpus ke shard biner
+kawi prep-sft   # bersihkan data instruksi (dedup + cek kontaminasi golden set)
+kawi train      # pretraining / SFT dari config YAML
+kawi eval       # bits-per-byte (total & per sumber data) + golden set
+kawi eval-code  # HumanEval / MBPP / tugas lokal: eksekusi unit test, pass@k
+kawi gate       # bandingkan hasil eval kandidat vs rilis sebelumnya
+kawi export     # ekspor checkpoint ke format Hugging Face (Llama)
+kawi generate   # coba model dari terminal
+```
+
+Contoh menghasilkan teks dari checkpoint:
+
+```bash
+kawi generate --ckpt artifacts/run/best.pt --tokenizer artifacts/tokenizer \
               --prompt "def add(a, b):" --suffix "    return c"
 ```
 
-Untuk test:
+Jalankan test:
 
 ```bash
-pip install -e ".[dev]"
-pytest
+python -m pytest -q
 ```
 
 ## Struktur
 
+Pohon direktori utama repo.
+
 ```
-src/kawi/
-  scratch/        autograd NumPy dari nol, gradien diuji identik dengan PyTorch
-  model/          arsitektur produksi + generate dengan KV cache
-  tokenizer.py    BPE 32k, 24 token spesial, template chat
-  data/           pembersihan, FIM, dekontaminasi, shard uint16
-  train.py        pretraining/SFT: fp16, DDP, resume, batas waktu
-  eval/           bpb per sumber, HumanEval/MBPP, MMLU, gerbang rilis
-  export.py       ekspor ke format Hugging Face Llama
-configs/          kawi-tiny, kawi-20m (ablasi), kawi-100m, kawi-100m-sft
-kaggle/           kernel prepare (CPU) dan pretrain (2x T4)
-docs/             PLAN, roadmap, architecture, evaluation, setup
+src/kawi/         pustaka utama: model, tokenizer, data, train, eval, export
+configs/          config YAML pretraining dan SFT
+data/             script penyiapan sumber data
+eval/             tugas evaluasi (kode, pilihan ganda, golden set)
+kaggle/           kernel untuk prepare dan pretraining di Kaggle
+scripts/          script pendukung
+docs/             dokumentasi arsitektur, evaluasi, brand
+tests/            test pytest
 ```
 
 ## Lisensi
