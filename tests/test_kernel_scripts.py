@@ -35,7 +35,8 @@ def _extract_func(name):
     tree = ast.parse(src)
     for node in tree.body:
         if isinstance(node, ast.FunctionDef) and node.name == name:
-            ns = {"json": __import__("json"), "Path": Path, "print": print}
+            ns = {"json": __import__("json"), "Path": Path, "print": print,
+                  "subprocess": __import__("subprocess")}
             exec(compile(ast.Module(body=[node], type_ignores=[]), "<run.py>", "exec"), ns)
             return ns[name]
     raise AssertionError(f"fungsi {name} harus ada di kaggle/pretrain/run.py")
@@ -56,3 +57,21 @@ def test_load_summary_safe_against_corrupt_file(tmp_path):
     good = tmp_path / "ok.json"
     good.write_text('{"step": 120}')
     assert load_summary(good) == {"step": 120}
+
+
+def test_torchrun_failure_still_uploads_checkpoint():
+    """T: torchrun keluar non-zero tidak boleh mencegah unggah checkpoint."""
+    torch_idx = src.index("sh_rc(f\"torchrun")
+    upload_idx = src.index('upload(["ckpt.pt", "best.pt", "log.jsonl", "summary.json"]')
+    exit_idx = src.index("sys.exit(rc)")
+    assert torch_idx < upload_idx < exit_idx, "unggah checkpoint harus terjadi sebelum sys.exit(rc)"
+    # torchrun tidak boleh pakai sh() yang check=True
+    seg = src[src.rfind("sh(", 0, torch_idx) : torch_idx]
+    assert "sh_rc" in seg or "sh_rc(f\"torchrun" in src[torch_idx : torch_idx + 20]
+
+
+def test_sh_rc_returns_code_without_raising():
+    """T: sh_rc mengembalikan return code, bukan melempar CalledProcessError."""
+    sh_rc = _extract_func("sh_rc")
+    assert sh_rc("true") == 0
+    assert sh_rc("exit 3") == 3  # sebelum fix: CalledProcessError

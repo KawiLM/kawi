@@ -24,6 +24,16 @@ def sh(cmd: str) -> None:
     subprocess.run(cmd, shell=True, check=True)
 
 
+def sh_rc(cmd: str) -> int:
+    """Jalankan perintah tanpa check=True; kembalikan return code.
+
+    Dipakai untuk torchrun: kalau training gagal (mis. NaN), checkpoint yang sudah ada
+    tetap harus diunggah, jadi error tidak boleh melempar CalledProcessError di sini.
+    """
+    print("+", cmd, flush=True)
+    return subprocess.run(cmd, shell=True).returncode
+
+
 # --- setup: clone repo Kawi, install, ambil HF_TOKEN dari Kaggle Secrets ---
 if re.fullmatch(r"[0-9a-f]{40}", REF):  # REF berupa commit SHA: clone default, lalu checkout SHA
     sh(f"git clone --depth 1 https://github.com/KawiLM/kawi.git {TMP}/Kawi")
@@ -54,7 +64,7 @@ from huggingface_hub import HfApi, snapshot_download  # noqa: E402
 api = HfApi()
 
 
-def load_summary(path, required=("step",)):
+def load_summary(path, required=("step",), numeric=("step",)):
     """Baca summary.json dengan aman; kembalikan dict, atau None bila hilang/rusak.
 
     Berkas rusak atau field wajib (mis. 'step') hilang/tipe salah tidak boleh memicu
@@ -68,7 +78,8 @@ def load_summary(path, required=("step",)):
     if not isinstance(data, dict):
         print(f"summary {path} rusak: bukan objek JSON; dianggap tidak ada", flush=True)
         return None
-    missing = [k for k in required if k not in data or not isinstance(data[k], (int, float))]
+    missing = [k for k in required if k not in data]
+    missing += [k for k in numeric if k in data and not isinstance(data[k], (int, float))]
     if missing:
         print(f"summary {path} rusak: field {missing} hilang / bukan angka; dianggap tidak ada", flush=True)
         return None
@@ -128,17 +139,20 @@ threading.Thread(target=uploader, daemon=True).start()
 n_gpu = max(torch.cuda.device_count(), 1)
 sh("nvidia-smi || true")
 t0 = time.time()
-sh(f"torchrun --standalone --nproc_per_node={n_gpu} -m kawi.cli train --config {run_cfg} --resume")
+rc = sh_rc(f"torchrun --standalone --nproc_per_node={n_gpu} -m kawi.cli train --config {run_cfg} --resume")
 stop.set()
 summary_path = out / "summary.json"
-if summary_path.exists():
-    summary = json.loads(summary_path.read_text())
-    print(json.dumps(summary, indent=2))
-else:
+summary = load_summary(summary_path, required=("step", "stop", "val_loss"), numeric=("step", "val_loss"))
+if summary is None:
     summary = {"step": None, "stop": "unknown", "val_loss": None}
 print("mengunggah checkpoint sebelum eval ...", flush=True)
 upload(["ckpt.pt", "best.pt", "log.jsonl", "summary.json"],
        f"sesi selesai: step {summary['step']} ({summary['stop']}), val {summary['val_loss']}")
+if rc != 0:
+    # torchrun gagal (mis. NaN): checkpoint yang ada sudah diunggah di atas tanpa menimpa
+    # berkas yang baik (upload hanya mengirim berkas yang benar-benar ada di out/).
+    print(f"torchrun keluar dengan kode {rc}; checkpoint sudah diunggah", flush=True)
+    sys.exit(rc)
 # Eval bersifat best-effort: jangan sampai hasil training hilang karena eval gagal/timeout.
 if (out / "best.pt").exists():
     sh(f"timeout 40m kawi eval --ckpt {out}/best.pt --tokenizer {data}/tokenizer --data-dir {data}/shards "
