@@ -52,6 +52,7 @@ class Source:
     files: list[str]
     min_score: int | None = None  # filter `int_score` (python-edu)
     sites: frozenset[str] | None = None  # filter `metadata.site` (Stack Exchange)
+    config_name: str | None = None  # config dataset HF (wajib utk repo multi-config, mis. FineWeb-2)
     reader: str = "datasets"  # datasets | jsonl (file .json.gz dibaca langsung, skema bebas)
 
 
@@ -68,20 +69,23 @@ class Part:
 
 
 def _scd(lang: str, i: int) -> Source:
-    return Source(SCD, [f"{lang}/train-{i:05d}-of-*.parquet"])
+    return Source(SCD, [f"{lang}/train-{i:05d}-of-*.parquet"], config_name=lang)
 
 
 PARTS: dict[str, Part] = {
     # --- Indonesia (mix 20%) ---
-    "id-p00": Part("text", [Source(WIKI, ["20231101.id/*.parquet"]), Source(FW2, ["data/ind_Latn/test/*.parquet"])],
+    "id-p00": Part("text", [Source(WIKI, ["20231101.id/*.parquet"], config_name="20231101.id"),
+                            Source(FW2, ["data/ind_Latn/test/*.parquet"], config_name="ind_Latn")],
                    langid=True, notes="Wikipedia id + FineWeb-2 ind_Latn test"),
-    "id-p01": Part("text", [Source(FW2, ["data/ind_Latn/train/000_00000.parquet"])], max_tokens=1_000_000_000),
-    "id-p02": Part("text", [Source(FW2, ["data/ind_Latn/train/000_00001.parquet"])], max_tokens=1_000_000_000),
+    "id-p01": Part("text", [Source(FW2, ["data/ind_Latn/train/000_00000.parquet"], config_name="ind_Latn")],
+                   max_tokens=1_000_000_000),
+    "id-p02": Part("text", [Source(FW2, ["data/ind_Latn/train/000_00001.parquet"], config_name="ind_Latn")],
+                   max_tokens=1_000_000_000),
     # --- Inggris edukatif (mix 30%) ---
-    "en-p00": Part("text", [Source(FW_EDU, [f"fineweb-edu-dedup/train-{i:05d}-of-00234.parquet" for i in (0, 1)])],
-                   max_tokens=1_000_000_000),
-    "en-p01": Part("text", [Source(FW_EDU, [f"fineweb-edu-dedup/train-{i:05d}-of-00234.parquet" for i in (2, 3)])],
-                   max_tokens=1_000_000_000),
+    "en-p00": Part("text", [Source(FW_EDU, [f"fineweb-edu-dedup/train-{i:05d}-of-00234.parquet" for i in (0, 1)],
+                            config_name="fineweb-edu-dedup")], max_tokens=1_000_000_000),
+    "en-p01": Part("text", [Source(FW_EDU, [f"fineweb-edu-dedup/train-{i:05d}-of-00234.parquet" for i in (2, 3)],
+                            config_name="fineweb-edu-dedup")], max_tokens=1_000_000_000),
     # --- Python edukatif (mix 20%) ---
     "py-p00": Part("code", [Source(PY_EDU, [f"data/train-{i:05d}-of-00125.parquet" for i in range(0, 40)], 3)],
                    max_tokens=1_200_000_000, fim_rate=0.5, meta_rate=0.5),
@@ -152,7 +156,8 @@ def stream_source(src: Source) -> Iterator[dict]:
     else:
         from datasets import load_dataset
 
-        rows = load_dataset(src.repo, data_files=src.files, split="train", streaming=True)
+        rows = load_dataset(src.repo, data_files=src.files, split="train", streaming=True,
+                            config_name=src.config_name)
     for r in rows:
         if not keep(r, src):
             continue
