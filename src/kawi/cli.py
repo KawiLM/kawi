@@ -135,12 +135,15 @@ def cmd_train(a) -> int:
 
 
 def cmd_eval(a) -> int:
+    import torch
+
     from kawi.eval.lm import bits_per_byte, make_generator, run_golden
     from kawi.eval.metrics import aggregate
     from kawi.tokenizer import KawiTokenizer
     from kawi.train import load_model
 
-    model, ck = load_model(a.ckpt)
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    model, ck = load_model(a.ckpt, device=device)
     tok = KawiTokenizer(a.tokenizer)
     result: dict = {"meta": {"ckpt": a.ckpt, "step": ck["step"], "time": time.time(),
                              "params": model.num_params()}}
@@ -236,7 +239,8 @@ def cmd_generate(a) -> int:
     from kawi.tokenizer import KawiTokenizer
     from kawi.train import load_model
 
-    model, _ = load_model(a.ckpt)
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    model, _ = load_model(a.ckpt, device=device)
     tok = KawiTokenizer(a.tokenizer)
     if a.chat:
         gen = make_generator(model, tok, max_new_tokens=a.max_new_tokens, temperature=a.temperature)

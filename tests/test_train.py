@@ -181,3 +181,33 @@ def test_eval_sebelum_save_final_ketika_dihentikan_waktu(tmp_path, shard_dir, to
     ck = torch.load(tmp_path / "run" / "ckpt.pt", map_location="cpu", weights_only=False)
     assert math.isfinite(ck["extra"]["best_val"]), "best_val di ckpt.pt basi: save terjadi sebelum eval final"
     assert ck["extra"]["best_val"] == s["best_val"]
+
+
+def test_cmd_eval_dan_generate_pilih_device(monkeypatch):
+    """cmd_eval & cmd_generate harus memuat model ke cuda bila tersedia (sama seperti eval-code)."""
+    import pytest
+
+    import kawi.train as kt
+    from kawi import cli
+
+    seen = {}
+
+    def fake_load_model(path, device="cpu"):
+        seen.setdefault(path, []).append(device)
+        raise SystemExit("berhenti-disini")
+
+    monkeypatch.setattr(kt, "load_model", fake_load_model)
+    monkeypatch.setattr("torch.cuda.is_available", lambda: True)
+    def _argv(cmd):
+        return [cmd, "--ckpt", "dummy.pt", *(["--prompt", "x"] if cmd == "generate" else [])]
+
+    for cmd in ("eval", "generate"):
+        with pytest.raises(SystemExit, match="berhenti-disini"):
+            cli.main(_argv(cmd))
+    assert seen["dummy.pt"] == ["cuda", "cuda"], "device harus cuda bila tersedia"
+
+    monkeypatch.setattr("torch.cuda.is_available", lambda: False)
+    for cmd in ("eval", "generate"):
+        with pytest.raises(SystemExit, match="berhenti-disini"):
+            cli.main(_argv(cmd))
+    assert seen["dummy.pt"][-2:] == ["cpu", "cpu"]
