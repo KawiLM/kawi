@@ -47,11 +47,10 @@ evaluasi, dan keterbatasan. Kawi tidak pernah dipasarkan sebagai "AGI" atau "pen
 
 ### Konsep
 
-Mark berbentuk huruf **L** yang digambar sebagai **jalur sirkuit PCB**: berawal dari sebuah
-**via** (lingkaran), turun, berbelok 90 derajat, lalu berhenti di depan **kursor terminal**
-(balok tegak). Satu bentuk menyatukan hardware (jalur, via) dan software (kursor), sesuai
-cakupan Kawi dari arsitektur komputer sampai kode. Kursor juga menandakan model yang sedang
-"menulis" dan tumbuh.
+Mark berbentuk **aksara "Ka"** (dari aksara Kawi): satu lengkungan ke atas yang menurun menjadi
+batang, dengan satu kaki diagonal, ditemani **satu partikel** kecil di kiri bawah — semacam
+partikel yang baru "di-manifestasikan" oleh aksara. Bentuknya menyerupai lambda: simbol fungsi,
+akar dari autograd Kawi. Mark diletakkan di **tile dengan gradient violet–biru** (#7C3AED → #2563EB).
 
 Wordmark `kawi` memakai Space Grotesk Bold dengan tracking -2%, sudah diubah menjadi path
 sehingga tidak butuh font terpasang.
@@ -60,8 +59,8 @@ sehingga tidak butuh font terpasang.
 
 | Berkas | Pemakaian |
 |---|---|
-| `assets/kawi-mark.svg` | ikon utama (tile gelap): avatar GitHub/HF, favicon, ikon aplikasi |
-| `assets/kawi-mark-light.svg` | mark tanpa tile di atas latar terang |
+| `assets/kawi-mark.svg` | ikon utama (tile gradient): avatar GitHub/HF, favicon, ikon aplikasi |
+| `assets/kawi-mark-light.svg` | aksara gradient tanpa tile di atas latar terang |
 | `assets/kawi-mark-mono.svg` | satu warna untuk cetak, stempel, watermark |
 | `assets/kawi-logo-dark.svg` / `.png` | logo lengkap di latar gelap (slide, banner) |
 | `assets/kawi-logo-light.svg` | logo lengkap di latar terang (dokumen) |
@@ -74,15 +73,16 @@ JetBrains Mono dari [Google Fonts](https://github.com/google/fonts/tree/main/ofl
 
 ### Aturan
 
-- Ruang kosong di sekeliling logo minimal setinggi lingkaran via.
+- Ruang kosong di sekeliling logo minimal setinggi partikel.
 - Ukuran minimum: mark 16 px (favicon), logo lengkap 96 px lebar.
-- Jangan memutar, meregangkan, memberi bayangan, gradien, efek neon, atau mengganti warna di luar palet.
+- Jangan memutar, meregangkan, memberi bayangan, efek neon, atau mengganti warna di luar palet.
 - Jangan menaruh logo di atas foto yang ramai tanpa panel Ink atau Paper di belakangnya.
-- Jangan memisahkan kursor dari L; keduanya satu kesatuan.
+- Jangan memisahkan partikel dari aksara; keduanya satu kesatuan.
+- Gradient hanya untuk tile mark dan aksara; elemen lain tetap solid.
 
 ## 4. Warna
 
-Palet terinspirasi dari terminal gelap, kertas catatan engineer, jalur PCB biru, dan timah solder.
+Palet terinspirasi dari terminal gelap, kertas catatan engineer, dan gradient violet–biru di logo.
 
 | Nama | Hex | Peran |
 |---|---|---|
@@ -90,8 +90,8 @@ Palet terinspirasi dari terminal gelap, kertas catatan engineer, jalur PCB biru,
 | Graphite | `#30363D` | panel, garis, border di tema gelap |
 | Steel | `#8B949E` | teks sekunder di latar gelap |
 | Paper | `#F6F5F1` | latar terang utama |
-| **Ion Blue** | `#2F6BFF` | warna utama: jalur di logo, tombol, tautan, grafik |
-| **Solder Amber** | `#F5A524` | aksen: via, kursor, sorotan, satu hal penting per halaman |
+| **Violet** | `#7C3AED` | awal gradient logo, tombol, tautan, grafik |
+| **Blue** | `#2563EB` | akhir gradient logo, aksen sekunder, tautan |
 | Pass | `#2EA043` | test lolos, status sukses |
 | Fail | `#E5484D` | test gagal, error |
 
@@ -99,18 +99,18 @@ Varian untuk teks kecil (agar lolos kontras WCAG AA 4,5:1):
 
 | Pemakaian | Hex | Kontras |
 |---|---|---|
-| Ion Blue untuk teks di Paper | `#2456D6` | 5,7 : 1 |
-| Ion Blue untuk teks di Ink | `#6E9BFF` | 7,0 : 1 |
-| Amber untuk teks di Paper | `#B54708` | 5,0 : 1 |
+| Violet untuk teks di Paper | `#6D28D9` | 6,1 : 1 |
+| Blue untuk teks di Paper | `#1D4ED8` | 6,3 : 1 |
+| Blue untuk teks di Ink | `#93C5FD` | 9,2 : 1 |
 | Teks sekunder di Paper (Slate) | `#5B6570` | 5,4 : 1 |
 | Pass untuk teks di Paper | `#1A7F37` | 4,7 : 1 |
 | Fail untuk teks di Paper | `#C9302C` | 4,9 : 1 |
 
-Kontras palet utama: Paper di atas Ink 17,4 : 1; Amber di atas Ink 9,3 : 1; Steel di atas Ink
-6,2 : 1; Ion Blue di atas Ink 4,2 : 1 (cukup untuk grafik dan teks besar, gunakan `#6E9BFF` untuk
-teks kecil). Amber dan Steel **tidak** dipakai sebagai teks di atas Paper.
+Kontras palet utama: Paper di atas Ink 17,4 : 1; Steel di atas Ink 6,2 : 1; Blue di atas Ink
+4,2 : 1 (cukup untuk grafik dan teks besar, gunakan `#93C5FD` untuk teks kecil). Steel **tidak**
+dipakai sebagai teks di atas Paper.
 
-Proporsi pemakaian: kira-kira 60% Ink atau Paper, 25% Graphite/Steel, 10% Ion Blue, 5% Amber.
+Proporsi pemakaian: kira-kira 60% Ink atau Paper, 25% Graphite/Steel, 10% Violet, 5% Blue.
 
 ## 5. Tipografi
 
@@ -127,10 +127,10 @@ Kode selalu ditulis dengan font mono, tidak pernah dengan font proporsional.
 
 ## 6. Ikon dan grafis
 
-- Ikon garis 1,5-2 px, sudut siku atau radius kecil, mengikuti grid 24 px (gaya jalur PCB).
+- Ikon garis 1,5-2 px, sudut membulat kecil, mengikuti grid 24 px.
   Set ikon gratis yang cocok: [Lucide](https://lucide.dev) (ISC).
-- Motif pendukung: grid titik seperti breadboard, jalur siku 90/45 derajat, blok kode, diagram arsitektur.
-- Grafik dan chart: Ion Blue untuk seri utama, Steel untuk pembanding, Amber hanya untuk menyorot satu titik.
+- Motif pendukung: partikel/titik, lengkungan aksara, blok kode, diagram arsitektur.
+- Grafik dan chart: Violet/Blue untuk seri utama, Steel untuk pembanding, satu warna aksen hanya untuk menyorot satu titik.
 - Diagram sistem (server, database, jaringan) digambar sederhana dengan garis, bukan ilustrasi 3D.
 
 ## 7. Fotografi
@@ -165,6 +165,6 @@ dipakai untuk materi resmi, sejalan dengan prinsip Kawi yang tidak bergantung pa
 |---|---|
 | Avatar GitHub / Hugging Face | `kawi-mark-512.png` |
 | Banner model card | latar Ink, logo kiri, nama model + slogan, angka benchmark utama dalam JetBrains Mono |
-| Slide | judul Space Grotesk 32+, isi Inter 18, satu aksen Amber per slide |
-| Grafik hasil eval | latar Paper, seri Ion Blue, garis acak/baseline Steel putus-putus |
+| Slide | judul Space Grotesk 32+, isi Inter 18, satu aksen Violet per slide |
+| Grafik hasil eval | latar Paper, seri Blue, garis acak/baseline Steel putus-putus |
 | Terminal / CLI | prompt Steel, output Paper, sukses Pass, gagal Fail |

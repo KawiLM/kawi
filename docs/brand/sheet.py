@@ -21,10 +21,10 @@ for i,(p,bg) in enumerate([('kawi-mark.svg',None),('kawi-mark-light.svg',None),(
     x=1100+i*280; y=330
     if bg: d.rounded_rectangle([x,y,x+180,y+180],radius=40,fill=bg,outline='#D0D7DE',width=2)
     m=svgimg(p,180); im.paste(m,(x,y),m)
-d.text((1100,530),"Mark: tile gelap  /  tile terang  /  satu warna",font=F('Inter',22,'Medium'),fill='#5B6570')
+d.text((1100,530),"Mark: tile gradient  /  gradient transparan  /  satu warna",font=F('Inter',22,'Medium'),fill='#5B6570')
 # palette
 d.text((120,620),"Warna",font=F('SpaceGrotesk',40,'Bold'),fill=INK)
-pal=[('Ink','#0D1117'),('Graphite','#30363D'),('Steel','#8B949E'),('Paper','#F6F5F1'),('Ion Blue','#2F6BFF'),('Solder Amber','#F5A524'),('Pass','#2EA043'),('Fail','#E5484D')]
+pal=[('Ink','#0D1117'),('Graphite','#30363D'),('Steel','#8B949E'),('Paper','#F6F5F1'),('Violet','#7C3AED'),('Blue','#2563EB'),('Pass','#2EA043'),('Fail','#E5484D')]
 for i,(n,c) in enumerate(pal):
     x=120+i*225; y=690
     d.rounded_rectangle([x,y,x+200,y+150],radius=16,fill=c,outline='#D0D7DE' if c=='#F6F5F1' else None,width=2)
