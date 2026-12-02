@@ -7,13 +7,10 @@
   "is_private": true,
   "enable_gpu": true,
   "enable_internet": true,
-  "dataset_sources": [],
+  "dataset_sources": [
+    "KAGGLE_USERNAME/kawi-creds"
+  ],
   "competition_sources": [],
   "kernel_sources": [],
-  "machine_shape": "NvidiaTeslaT4",
-  "secret_sources": [
-    {
-      "label": "HF_TOKEN"
-    }
-  ]
+  "machine_shape": "NvidiaTeslaT4"
 }
