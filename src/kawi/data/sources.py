@@ -69,7 +69,7 @@ class Part:
 
 
 def _scd(lang: str, i: int) -> Source:
-    return Source(SCD, [f"{lang}/train-{i:05d}-of-*.parquet"], config_name=lang)
+    return Source(SCD, [f"{lang}/train-{i:05d}-of-*.parquet"])
 
 
 PARTS: dict[str, Part] = {
@@ -156,8 +156,10 @@ def stream_source(src: Source) -> Iterator[dict]:
     else:
         from datasets import load_dataset
 
-        rows = load_dataset(src.repo, data_files=src.files, split="train", streaming=True,
-                            config_name=src.config_name)
+        if src.config_name:  # repo multi-config (config sudah membawa daftar file): tanpa data_files
+            rows = load_dataset(src.repo, config_name=src.config_name, split="train", streaming=True)
+        else:
+            rows = load_dataset(src.repo, data_files=src.files, split="train", streaming=True)
     for r in rows:
         if not keep(r, src):
             continue
