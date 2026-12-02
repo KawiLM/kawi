@@ -82,12 +82,14 @@ def load_config(path: str | Path) -> tuple[KawiConfig, TrainConfig]:
                 )
             print(f"PERINGATAN: vocab_size auto tetapi {meta} dan {tok_meta} tidak ada; "
                   f"fallback ke default {KawiConfig().vocab_size}.", file=sys.stderr)
+            model["vocab_size"] = KawiConfig().vocab_size
         elif len(set(found.values())) > 1:
             raise SystemExit(
                 f"vocab_size berbeda antar meta: {found}. Selaraskan tokenizer dengan shard "
                 "(latih ulang tokenizer atau bangun ulang shard) atau set model.vocab_size eksplisit."
             )
-        model["vocab_size"] = next(iter(found.values()))
+        else:
+            model["vocab_size"] = next(iter(found.values()))
     return KawiConfig.from_dict(model), TrainConfig(**train)
 
 
