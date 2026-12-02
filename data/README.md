@@ -9,8 +9,8 @@
 
 ## Korpus pretraining
 
-Katalog lengkap ada di `src/kawi/data/sources.py` (`PARTS`). Satu bagian = satu sesi Kaggle CPU.
-Prefiks nama bagian adalah nama sumber untuk `train.mix`.
+Katalog lengkapnya ada di `src/kawi/data/sources.py` (`PARTS`). Satu bagian = satu
+sesi Kaggle CPU. Prefiks nama bagian sekaligus jadi nama sumber untuk `train.mix`.
 
 | Bagian | Sumber | Isi | Batas token | Lisensi |
 |---|---|---|---|---|
@@ -25,8 +25,9 @@ Prefiks nama bagian adalah nama sumber untuk `train.mix`.
 
 Campuran default (`configs/kawi-100m.yaml`): `py` 0,18, `code` 0,20, `git` 0,07, `tech` 0,15, `en` 0,25, `id` 0,15.
 
-Stack Exchange berlisensi CC BY-SA: setiap dokumen membawa URL sumber di metadata Common Pile, dan
-turunan data mentahnya (bukan bobot model) wajib memakai lisensi yang sama.
+Catatan soal Stack Exchange: lisensinya CC BY-SA, dan setiap dokumen membawa URL
+sumber di metadata Common Pile. Konsekuensinya, turunan data mentahnya (bukan bobot
+model) wajib memakai lisensi yang sama.
 
 ### Filter
 
@@ -59,12 +60,12 @@ dan dilatih di dalam `<|think|>...<|/think|>` sebelum jawaban:
 {"id": "sft-001", "messages": [{"role": "user", "content": "Kenapa fungsi ini error?\n```python\n...\n```"}, {"role": "assistant", "reasoning": "Variabel i dipakai sebelum didefinisikan ...", "content": "Penyebabnya ..."}], "source": "handmade", "license": "CC-BY-4.0"}
 ```
 
-Kebijakan: **tanpa distilasi**. Jawaban asisten harus ditulis manusia, berasal dari dataset
+Kebijakannya tegas: **tanpa distilasi**. Jawaban asisten harus kutulis sendiri, berasal dari dataset
 buatan manusia berlisensi jelas (CommitPackFT, MBPP train, APPS, CodeContests), atau dihasilkan
 Kawi sendiri lalu lolos unit test. Jawaban buatan model AI lain tidak boleh masuk.
 
-`kawi prep-sft` secara default tidak lagi mewajibkan bahasa Indonesia (data SFT dwibahasa);
-pakai `--require-indonesian` untuk menyaring contoh Indonesia saja.
+Secara default `kawi prep-sft` tidak lagi mewajibkan bahasa Indonesia (data SFT dwibahasa);
+kalau kamu mau menyaring contoh Indonesia saja, pakai `--require-indonesian`.
 
 ## Golden set
 

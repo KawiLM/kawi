@@ -1,8 +1,8 @@
 # Kawi
 
-Pipeline latih model bahasa dari nol; pretraining belum dimulai.
+Aku sedang membangun pipeline untuk melatih model bahasa dari nol; pretraining belum dimulai.
 
-Coba cepat (butuh Python 3.10+ dan torch; lihat bagian Cara pakai):
+Mau mencoba cepat? Butuh Python 3.10+ dan torch (lihat bagian Cara pakai):
 
 ```bash
 pip install -e '.[dev,hub]'
@@ -12,10 +12,10 @@ python -m pytest -q
 ## Apa ini
 
 Kawi adalah pipeline untuk melatih model bahasa gaya Llama (decoder-only dengan
-RMSNorm, RoPE, SwiGLU, GQA) sepenuhnya dari nol: autograd, arsitektur, tokenizer
-BPE, pipeline data, pretraining, SFT, evaluasi, dan ekspor semuanya ada di repo ini.
-Modelnya dwibahasa Indonesia-Inggris. Tidak ada bobot pretrained, tidak ada API
-model pihak ketiga, dan tidak ada distilasi dari model lain.
+RMSNorm, RoPE, SwiGLU, GQA) sepenuhnya dari nol. Autograd, arsitektur, tokenizer
+BPE, pipeline data, pretraining, SFT, evaluasi, dan ekspor — semuanya kutulis di
+repo ini. Modelnya dwibahasa Indonesia-Inggris. Aku tidak memakai bobot pretrained,
+tidak memakai API model pihak ketiga, dan tidak melakukan distilasi dari model lain.
 
 ## Status
 
@@ -33,14 +33,14 @@ Belum:
 
 ## Cara pakai
 
-Instalasi dan perintah utama CLI.
+Mulai dari instalasi, lalu coba perintah CLI utamanya:
 
 ```bash
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -e '.[dev,hub]'
 ```
 
-Perintah CLI tersedia setelah instalasi:
+Setelah terpasang, perintah CLI ini siap kamu pakai:
 
 ```bash
 kawi tokenizer  # latih tokenizer BPE dari korpus
@@ -61,7 +61,7 @@ kawi generate --ckpt artifacts/run/best.pt --tokenizer artifacts/tokenizer \
               --prompt "def add(a, b):" --suffix "    return c"
 ```
 
-Jalankan test:
+Untuk menjalankan test:
 
 ```bash
 python -m pytest -q
@@ -69,7 +69,7 @@ python -m pytest -q
 
 ## Struktur
 
-Pohon direktori utama repo.
+Pohon direktori utama repo, biar kamu tahu harus mulai membaca dari mana:
 
 ```
 src/kawi/         pustaka utama: model, tokenizer, data, train, eval, export
