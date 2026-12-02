@@ -12,6 +12,7 @@ import hashlib
 import json
 import math
 import os
+import sys
 import time
 from contextlib import nullcontext
 from dataclasses import dataclass, field
@@ -64,9 +65,29 @@ def load_config(path: str | Path) -> tuple[KawiConfig, TrainConfig]:
         model.pop("vocab_size")
         meta = Path(train.get("data_dir", TrainConfig.data_dir)) / "meta.json"
         tok_meta = Path(train.get("tokenizer", TrainConfig.tokenizer)) / "tokenizer_meta.json"
-        src = meta if meta.exists() else tok_meta
-        if src.exists():
-            model["vocab_size"] = json.loads(src.read_text())["vocab_size"]
+        # Tanpa guard ini vocab_size senyap jatuh ke default (32000) dan model
+        # dilatih dengan ukuran yang salah. Gagal keras dengan kedua path dicantumkan.
+        found: dict[str, int] = {}
+        for p in (meta, tok_meta):
+            if p.exists():
+                found[str(p)] = int(json.loads(p.read_text())["vocab_size"])
+        if not found:
+            if meta.parent.exists() or tok_meta.parent.exists():
+                # Shard/tokenizer sudah disiapkan tetapi meta hilang: tanpa guard ini
+                # vocab_size senyap jatuh ke default dan model dilatih dengan ukuran salah.
+                raise SystemExit(
+                    f"vocab_size: auto tetapi tidak ada meta di {meta} maupun {tok_meta}. "
+                    "Jalankan kawi prepare/tokenizer ulang agar meta dibuat, atau set "
+                    "model.vocab_size secara eksplisit di config."
+                )
+            print(f"PERINGATAN: vocab_size auto tetapi {meta} dan {tok_meta} tidak ada; "
+                  f"fallback ke default {KawiConfig().vocab_size}.", file=sys.stderr)
+        elif len(set(found.values())) > 1:
+            raise SystemExit(
+                f"vocab_size berbeda antar meta: {found}. Selaraskan tokenizer dengan shard "
+                "(latih ulang tokenizer atau bangun ulang shard) atau set model.vocab_size eksplisit."
+            )
+        model["vocab_size"] = next(iter(found.values()))
     return KawiConfig.from_dict(model), TrainConfig(**train)
 
 

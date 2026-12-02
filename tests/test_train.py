@@ -55,7 +55,6 @@ def test_resume_missing_checkpoint_hard_error(tmp_path):
 
 def test_resume_missing_checkpoint_allow_fresh(tmp_path, shard_dir, tokenizer_dir):
     """--allow-fresh mengizinkan mulai dari nol secara sengaja (tercatat di log)."""
-    import json
 
     from kawi.model import KawiConfig
     from kawi.train import TrainConfig, train
@@ -68,3 +67,77 @@ def test_resume_missing_checkpoint_allow_fresh(tmp_path, shard_dir, tokenizer_di
     assert s["step"] == 1
     log = (tmp_path / "run" / "log.jsonl").read_text()
     assert "allow-fresh" in log.lower(), "keputusan mulai dari nol harus tercatat di log"
+
+
+def test_load_config_vocab_auto_meta_missing(tmp_path):
+    """vocab_size: auto tanpa meta.json/tokenizer_meta.json harus error keras."""
+    import pytest
+    import yaml
+
+    from kawi.train import load_config
+
+    cfg = {"model": {"vocab_size": "auto", "dim": 32, "n_layers": 1, "n_heads": 2, "n_kv_heads": 1,
+                     "max_seq_len": 64},
+           "train": {"data_dir": str(tmp_path / "data"), "tokenizer": str(tmp_path / "tok")}}
+    (tmp_path / "data").mkdir()  # folder data sudah ada tapi meta hilang
+    p = tmp_path / "cfg.yaml"
+    p.write_text(yaml.safe_dump(cfg))
+    with pytest.raises(SystemExit) as e:
+        load_config(p)
+    msg = str(e.value)
+    assert str(tmp_path / "data" / "meta.json") in msg and str(tmp_path / "tok" / "tokenizer_meta.json") in msg
+    assert "vocab_size" in msg
+
+
+def test_load_config_vocab_auto_checkout_baru_fallback(tmp_path, capsys):
+    """Checkout benar-benar baru (tanpa folder data/tokenizer): fallback default + peringatan."""
+    import yaml
+
+    from kawi.model import KawiConfig
+    from kawi.train import load_config
+
+    cfg = {"model": {"vocab_size": "auto", "dim": 32, "n_layers": 1, "n_heads": 2, "n_kv_heads": 1,
+                     "max_seq_len": 64},
+           "train": {"data_dir": "artifacts/tidak/ada", "tokenizer": "artifacts/tidak/ada/tok"}}
+    p = tmp_path / "cfg.yaml"
+    p.write_text(yaml.safe_dump(cfg))
+    mcfg, _ = load_config(p)
+    assert mcfg.vocab_size == KawiConfig().vocab_size
+    assert "PERINGATAN" in capsys.readouterr().err
+
+
+def test_load_config_vocab_auto_conflict(tmp_path):
+    """meta.json dan tokenizer_meta.json ada tapi vocab_size beda -> error."""
+    import pytest
+    import yaml
+
+    from kawi.train import load_config
+
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "meta.json").write_text('{"vocab_size": 400}')
+    (tmp_path / "tok").mkdir()
+    (tmp_path / "tok" / "tokenizer_meta.json").write_text('{"vocab_size": 512}')
+    cfg = {"model": {"vocab_size": "auto", "dim": 32, "n_layers": 1, "n_heads": 2, "n_kv_heads": 1,
+                     "max_seq_len": 64},
+           "train": {"data_dir": str(tmp_path / "data"), "tokenizer": str(tmp_path / "tok")}}
+    p = tmp_path / "cfg.yaml"
+    p.write_text(yaml.safe_dump(cfg))
+    with pytest.raises(SystemExit, match="berbeda"):
+        load_config(p)
+
+
+def test_load_config_vocab_auto_from_meta(tmp_path):
+    """Satu sumber meta saja tetap dipakai."""
+    import yaml
+
+    from kawi.train import load_config
+
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "meta.json").write_text('{"vocab_size": 400}')
+    cfg = {"model": {"vocab_size": "auto", "dim": 32, "n_layers": 1, "n_heads": 2, "n_kv_heads": 1,
+                     "max_seq_len": 64},
+           "train": {"data_dir": str(tmp_path / "data"), "tokenizer": str(tmp_path / "tok")}}
+    p = tmp_path / "cfg.yaml"
+    p.write_text(yaml.safe_dump(cfg))
+    mcfg, _ = load_config(p)
+    assert mcfg.vocab_size == 400
