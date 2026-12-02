@@ -15,8 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
-      KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
-      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_KEY }}
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
       DATA_REPO: ${{ vars.KAWI_DATA_REPO || 'KawiLM/kawi-corpus' }}
       CKPT_REPO: ${{ vars.KAWI_CKPT_REPO || 'KawiLM/kawi-100m-ckpt' }}
       CONFIG: ${{ vars.KAWI_CONFIG || 'configs/kawi-100m.yaml' }}
@@ -24,8 +23,8 @@ jobs:
       - name: Cek secrets
         id: check
         run: |
-          if [ -z "$KAGGLE_USERNAME" ] || [ -z "$KAGGLE_KEY" ]; then
-            echo "Secrets KAGGLE_USERNAME / KAGGLE_KEY belum diisi, pretraining dilewati." >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$KAGGLE_USERNAME" ] || [ -z "$KAGGLE_API_TOKEN" ]; then
+            echo "Secrets KAGGLE_USERNAME / KAGGLE_API_TOKEN belum diisi, pretraining dilewati." >> "$GITHUB_STEP_SUMMARY"
             echo "ok=false" >> "$GITHUB_OUTPUT"
           else
             echo "ok=true" >> "$GITHUB_OUTPUT"

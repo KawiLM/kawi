@@ -17,15 +17,14 @@ jobs:
     runs-on: ubuntu-latest
     env:
       KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
-      KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
-      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_KEY }}
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
       DATA_REPO: ${{ vars.KAWI_DATA_REPO || 'KawiLM/kawi-corpus' }}
     steps:
       - uses: actions/checkout@v4
       - name: Cek secrets
         run: |
-          if [ -z "$KAGGLE_USERNAME" ] || [ -z "$KAGGLE_KEY" ]; then
-            echo "Secrets KAGGLE_USERNAME / KAGGLE_KEY belum diisi." >> "$GITHUB_STEP_SUMMARY"; exit 1
+          if [ -z "$KAGGLE_USERNAME" ] || [ -z "$KAGGLE_API_TOKEN" ]; then
+            echo "Secrets KAGGLE_USERNAME / KAGGLE_API_TOKEN belum diisi." >> "$GITHUB_STEP_SUMMARY"; exit 1
           fi
       - run: pip install kaggle
       - name: Push kernel
