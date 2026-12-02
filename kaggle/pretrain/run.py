@@ -99,18 +99,25 @@ sh("nvidia-smi || true")
 t0 = time.time()
 sh(f"torchrun --standalone --nproc_per_node={n_gpu} -m kawi.cli train --config {run_cfg} --resume")
 stop.set()
-summary = json.loads((out / "summary.json").read_text())
-print(json.dumps(summary, indent=2))
-if (out / "best.pt").exists():
-    sh(f"kawi eval --ckpt {out}/best.pt --tokenizer {data}/tokenizer --data-dir {data}/shards "
-       f"--max-tokens 2000000 --out {out}/eval.json")
-    # pass@1 greedy; model base dievaluasi sebagai autocomplete (prompt = signature + docstring)
-    sh(f"kawi eval-code --ckpt {out}/best.pt --tokenizer {data}/tokenizer --tasks humaneval,mbpp "
-       f"--out {out}/eval.json || true")
-    sh(f"kawi eval-mc --ckpt {out}/best.pt --tokenizer {data}/tokenizer --tasks mmlu-eng "
-       f"--out {out}/eval.json || true")
-upload(["ckpt.pt", "best.pt", "log.jsonl", "summary.json", "eval.json"],
+summary_path = out / "summary.json"
+if summary_path.exists():
+    summary = json.loads(summary_path.read_text())
+    print(json.dumps(summary, indent=2))
+else:
+    summary = {"step": None, "stop": "unknown", "val_loss": None}
+print("mengunggah checkpoint sebelum eval ...", flush=True)
+upload(["ckpt.pt", "best.pt", "log.jsonl", "summary.json"],
        f"sesi selesai: step {summary['step']} ({summary['stop']}), val {summary['val_loss']}")
+# Eval bersifat best-effort: jangan sampai hasil training hilang karena eval gagal/timeout.
+if (out / "best.pt").exists():
+    sh(f"timeout 40m kawi eval --ckpt {out}/best.pt --tokenizer {data}/tokenizer --data-dir {data}/shards "
+       f"--max-tokens 2000000 --out {out}/eval.json || true")
+    # pass@1 greedy; model base dievaluasi sebagai autocomplete (prompt = signature + docstring)
+    sh(f"timeout 40m kawi eval-code --ckpt {out}/best.pt --tokenizer {data}/tokenizer --tasks humaneval,mbpp "
+       f"--out {out}/eval.json || true")
+    sh(f"timeout 40m kawi eval-mc --ckpt {out}/best.pt --tokenizer {data}/tokenizer --tasks mmlu-eng "
+       f"--out {out}/eval.json || true")
+upload(["eval.json"], f"sesi selesai: eval step {summary['step']}")
 Path("/kaggle/working").mkdir(exist_ok=True)
 for f in ("summary.json", "eval.json", "log.jsonl"):
     if (out / f).exists():
