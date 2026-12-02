@@ -12,7 +12,7 @@ train:
   mode: sft
   sft_path: data/processed/sft/train.jsonl
   tokenizer: artifacts/tokenizer
-  init_from: artifacts/kawi-100m/best.pt
+  init_from: artifacts/kawi-100m/ckpt.pt
   out_dir: artifacts/kawi-100m-sft
   micro_batch: 4
   grad_accum: 16

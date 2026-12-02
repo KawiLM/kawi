@@ -8,6 +8,7 @@ Juga jalan di CPU untuk uji cepat (config tiny).
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -77,6 +78,35 @@ def lr_at(step: int, tc: TrainConfig) -> float:
     return tc.min_lr + 0.5 * (1 + math.cos(math.pi * r)) * (tc.lr - tc.min_lr)
 
 
+def tokenizer_hash(tokenizer: str | Path) -> str | None:
+    """Hash deterministik tokenizer (json + meta). None bila tokenizer belum ada."""
+    p = Path(tokenizer)
+    files = sorted(f for f in (p / "tokenizer.json", p / "tokenizer_meta.json") if f.exists())
+    if not files:
+        return None
+    h = hashlib.sha256()
+    for f in files:
+        h.update(f.read_bytes())
+    return h.hexdigest()[:16]
+
+
+def config_hash(mcfg: KawiConfig) -> str:
+    return hashlib.sha256(json.dumps(mcfg.to_dict(), sort_keys=True).encode()).hexdigest()[:16]
+
+
+def check_resume_compatible(ck: dict, mcfg: KawiConfig, tokenizer: str | Path) -> None:
+    """Tolak resume bila tokenizer atau konfigurasi model berubah sejak checkpoint dibuat."""
+    extra = ck.get("extra") or {}
+    old_tok, old_cfg = extra.get("tokenizer_hash"), extra.get("model_config_hash")
+    if old_tok is None and old_cfg is None:
+        return  # checkpoint lama tanpa fingerprint, biarkan (kompatibilitas)
+    new_tok, new_cfg = tokenizer_hash(tokenizer), config_hash(mcfg)
+    if old_tok is not None and new_tok != old_tok:
+        raise ValueError(f"tokenizer berubah sejak checkpoint (hash {old_tok} -> {new_tok}); resume ditolak")
+    if old_cfg is not None and new_cfg != old_cfg:
+        raise ValueError(f"config model berubah sejak checkpoint (hash {old_cfg} -> {new_cfg}); resume ditolak")
+
+
 def _dtype(name: str, device: str) -> torch.dtype:
     if name == "auto":
         if device != "cuda":
@@ -122,11 +152,16 @@ def save_checkpoint(path: Path, model, optimizer, scaler, step: int, mcfg: KawiC
     `half_weights=True` menyimpan bobot model dalam fp16 (hemat ~50% disk) — dipakai untuk
     `best.pt` yang hanya dibaca untuk eval/SFT, bukan resume. Resume memakai `ckpt.pt`
     yang tetap fp32 supaya kelanjutan training identik bit-per-bit.
+
+    Fingerprint tokenizer & config model disertakan untuk penjagaan resume.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     sd = model.state_dict()
     if half_weights:
         sd = {k: v.half() if v.is_floating_point() else v for k, v in sd.items()}
+    extra = dict(extra or {})
+    extra.setdefault("tokenizer_hash", tokenizer_hash(tcfg.tokenizer))
+    extra.setdefault("model_config_hash", config_hash(mcfg))
     tmp = path.with_suffix(".tmp")
     torch.save(
         {
@@ -147,7 +182,9 @@ def load_model(path: str | Path, device: str = "cpu") -> tuple[Kawi, dict]:
     ck = torch.load(path, map_location=device, weights_only=False)
     model = Kawi(KawiConfig.from_dict(ck["model_config"]))
     model.load_state_dict(ck["model"])
-    return model.to(device), ck
+    # best.pt disimpan fp16; eval di CPU memakai fp32 (bobot kembali penuh presisi)
+    model = model.float().to(device)
+    return model, ck
 
 
 @torch.no_grad()
@@ -190,6 +227,7 @@ def train(mcfg: KawiConfig, tc: TrainConfig, resume: bool = False) -> dict:
     best_val = float("inf")
     if resume and ckpt_path.exists():
         ck = torch.load(ckpt_path, map_location=device, weights_only=False)
+        check_resume_compatible(ck, mcfg, tc.tokenizer)
         model.load_state_dict(ck["model"])
         optimizer.load_state_dict(ck["optimizer"])
         if ck.get("scaler"):

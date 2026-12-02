@@ -33,7 +33,7 @@ jobs:
           sed -i "s#KAGGLE_USERNAME#${KAGGLE_USERNAME}#" $d/kernel-metadata.json
           sed -i "s#^PART = .*KAWI_PART\$#PART = \"${{ inputs.part }}\"#" $d/run.py
           sed -i "s#^DATA_REPO = .*KAWI_DATA_REPO\$#DATA_REPO = \"${DATA_REPO}\"#" $d/run.py
-          sed -i "s#^REF = .*KAWI_REF\$#REF = \"${GITHUB_REF_NAME}\"#" $d/run.py
+          sed -i "s#^REF = .*KAWI_REF\$#REF = \"${GITHUB_SHA}\"#" $d/run.py
           grep -nE "^(PART|DATA_REPO|REF) =" $d/run.py
           kaggle kernels push -p $d
           echo "Kernel kawi-prepare (${{ inputs.part }}) dikirim ke Kaggle." >> "$GITHUB_STEP_SUMMARY"
