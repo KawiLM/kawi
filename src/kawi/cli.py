@@ -256,6 +256,14 @@ def cmd_generate(a) -> int:
     return 0
 
 
+def _positive_int(text: str) -> int:
+    """Argumen int yang harus > 0 (mis. --val-every); argparse keluar dengan pesan jelas."""
+    value = int(text)
+    if value <= 0:
+        raise argparse.ArgumentTypeError(f"harus bilangan bulat positif (dapat {value})")
+    return value
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="kawi", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -277,7 +285,7 @@ def build_parser() -> argparse.ArgumentParser:
     _src(s)
     s.add_argument("--tokenizer", default="artifacts/tokenizer")
     s.add_argument("--out", default="data/processed/pretrain")
-    s.add_argument("--val-every", type=int, default=200)
+    s.add_argument("--val-every", type=_positive_int, default=200)
     s.add_argument("--shard-tokens", type=int, default=100_000_000)
     s.add_argument("--min-chars", type=int, default=200)
     s.add_argument("--no-langid", action="store_true", help="matikan filter bahasa Indonesia")
@@ -367,7 +375,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.cmd == "prepare" and args.val_every <= 0:
+        parser.error(f"--val-every harus bilangan bulat positif (dapat {args.val_every})")
     return args.func(args)
 
 

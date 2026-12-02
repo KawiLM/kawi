@@ -73,3 +73,19 @@ def test_small_corpus_val_fallback(tmp_path_factory, tokenizer_dir):
     assert meta["val"]["fallback"] is True
     ld = TokenLoader(out, "val", seq_len=32)  # sebelum fix: FileNotFoundError
     assert ld.batch(2)[0].shape == (2, 32)
+
+
+def test_val_every_must_be_positive(tokenizer_dir, tmp_path):
+    """T-03: --val-every 0 ditolak di CLI (SystemExit 2) dan di build_shards (ValueError)."""
+    import pytest
+
+    from kawi.cli import build_parser
+    from kawi.data.shards import build_shards
+    from kawi.tokenizer import KawiTokenizer
+
+    with pytest.raises(SystemExit) as e:
+        build_parser().parse_args(["prepare", "x.txt", "--val-every", "0"])
+    assert e.value.code == 2
+    with pytest.raises(ValueError, match="val_every"):
+        build_shards(["teks dokumen cukup panjang untuk lolos filter bahasa Indonesia. " * 3],
+                     KawiTokenizer(tokenizer_dir), tmp_path, val_every=0)

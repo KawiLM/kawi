@@ -145,6 +145,8 @@ def build_shards(
     """
     from .code import fim_split, metadata_header, segments_to_ids
 
+    if val_every <= 0:
+        raise ValueError(f"val_every harus bilangan bulat positif (dapat {val_every})")
     prefix = f"{part}_" if part else ""
     if tokenizer.vocab_size > 65535:
         raise ValueError("vocab_size > 65535 tidak muat di uint16")
