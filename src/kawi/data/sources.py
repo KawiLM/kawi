@@ -157,7 +157,7 @@ def stream_source(src: Source) -> Iterator[dict]:
         from datasets import load_dataset
 
         if src.config_name:  # repo multi-config (config sudah membawa daftar file): tanpa data_files
-            rows = load_dataset(src.repo, config_name=src.config_name, split="train", streaming=True)
+            rows = load_dataset(src.repo, name=src.config_name, split="train", streaming=True)
         else:
             rows = load_dataset(src.repo, data_files=src.files, split="train", streaming=True)
     for r in rows:
