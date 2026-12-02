@@ -45,6 +45,7 @@ class TrainConfig:
     save_every: int = 250
     log_every: int = 10
     max_minutes: float = 0.0  # 0 = tanpa batas
+    allow_fresh: bool = False  # izinkan --resume mulai dari nol bila ckpt.pt tidak ada
     dtype: str = "auto"  # auto | float32 | float16 | bfloat16
     compile: bool = False
     seed: int = 1337
@@ -225,6 +226,18 @@ def train(mcfg: KawiConfig, tc: TrainConfig, resume: bool = False) -> dict:
     step = 0
     optimizer = model.configure_optimizer(tc.lr, tc.weight_decay, device_type=dev_type)
     best_val = float("inf")
+    if resume and not ckpt_path.exists():
+        # Tanpa guard ini, --resume dengan path salah mulai dari nol diam-diam
+        # dan menimpa riwayat training. Gagal keras supaya terlihat.
+        if tc.allow_fresh:
+            if master:
+                print(f"CATATAN --allow-fresh: {ckpt_path} tidak ada, sengaja mulai dari nol")
+        else:
+            raise SystemExit(
+                f"--resume: checkpoint tidak ditemukan di {ckpt_path}. Jalankan tanpa --resume, "
+                "arahkan --out-dir ke folder yang memuat ckpt.pt, atau tambahkan --allow-fresh "
+                "untuk sengaja memulai dari nol."
+            )
     if resume and ckpt_path.exists():
         ck = torch.load(ckpt_path, map_location=device, weights_only=False)
         check_resume_compatible(ck, mcfg, tc.tokenizer)
@@ -272,6 +285,9 @@ def train(mcfg: KawiConfig, tc: TrainConfig, resume: bool = False) -> dict:
         out.mkdir(parents=True, exist_ok=True)
         print(f"parameter: {raw_model.num_params() / 1e6:.2f}M | token/step: {tokens_per_step:,} | dtype: {dtype}")
     log = open(out / "log.jsonl", "a") if master else None
+    if master and resume and tc.allow_fresh and not ckpt_path.exists():
+        log.write(json.dumps({"note": f"allow-fresh: {ckpt_path} tidak ada, mulai dari nol"}) + "\n")
+        log.flush()
     t0 = time.time()
     t_last = t0
     last_val = None

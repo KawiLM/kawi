@@ -126,6 +126,8 @@ def cmd_train(a) -> int:
         tcfg.max_steps = a.max_steps
     if a.out_dir:
         tcfg.out_dir = a.out_dir
+    if a.allow_fresh:
+        tcfg.allow_fresh = True
     summary = train(mcfg, tcfg, resume=a.resume)
     if os.environ.get("RANK", "0") == "0":
         print(json.dumps(summary, indent=2))
@@ -309,6 +311,8 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("train", help="pretraining / SFT")
     s.add_argument("--config", required=True)
     s.add_argument("--resume", action="store_true")
+    s.add_argument("--allow-fresh", action="store_true",
+                   help="dengan --resume: mulai dari nol secara sengaja bila ckpt.pt tidak ada")
     s.add_argument("--max-minutes", type=float)
     s.add_argument("--max-steps", type=int)
     s.add_argument("--out-dir")

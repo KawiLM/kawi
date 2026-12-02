@@ -38,3 +38,33 @@ def test_load_model_fp16_best_becomes_fp32(tmp_path_factory, tokenizer_dir):
     assert all(p.dtype == torch.float32 for p in loaded.parameters()), "fp16 harus dikonversi fp32 saat load"
     assert ck["extra"]["model_config_hash"] == config_hash(mcfg)
     assert ck["extra"]["tokenizer_hash"] == tokenizer_hash(tokenizer_dir)
+
+
+def test_resume_missing_checkpoint_hard_error(tmp_path):
+    """--resume tanpa checkpoint harus error keras, bukan mulai dari nol diam-diam."""
+    import pytest
+
+    from kawi.model import KawiConfig
+    from kawi.train import TrainConfig, train
+
+    m = KawiConfig(vocab_size=400, dim=32, n_layers=1, n_heads=2, n_kv_heads=1, max_seq_len=64)
+    t = TrainConfig(data_dir=str(tmp_path / "tidakada"), out_dir=str(tmp_path / "run"))
+    with pytest.raises(SystemExit, match="ckpt.pt"):
+        train(m, t, resume=True)
+
+
+def test_resume_missing_checkpoint_allow_fresh(tmp_path, shard_dir, tokenizer_dir):
+    """--allow-fresh mengizinkan mulai dari nol secara sengaja (tercatat di log)."""
+    import json
+
+    from kawi.model import KawiConfig
+    from kawi.train import TrainConfig, train
+
+    m = KawiConfig(vocab_size=400, dim=32, n_layers=1, n_heads=2, n_kv_heads=1, max_seq_len=64)
+    t = TrainConfig(data_dir=str(shard_dir), tokenizer=str(tokenizer_dir), out_dir=str(tmp_path / "run"),
+                    micro_batch=4, grad_accum=1, max_steps=1, eval_every=5, eval_tokens=2000,
+                    save_every=5, log_every=1, allow_fresh=True)
+    s = train(m, t, resume=True)
+    assert s["step"] == 1
+    log = (tmp_path / "run" / "log.jsonl").read_text()
+    assert "allow-fresh" in log.lower(), "keputusan mulai dari nol harus tercatat di log"
