@@ -31,3 +31,8 @@ artifacts/
 *.pt
 *.bin
 eval/results/*.json
+
+# artefak smoke test lokal
+corpus.jsonl
+code.jsonl
+eval.json
