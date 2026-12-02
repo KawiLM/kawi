@@ -18,10 +18,10 @@ dan Hugging Face menyimpan data, checkpoint, dan rilis.
 |---|---|
 | `HF_TOKEN` | token write Hugging Face (dipakai workflow `release`) |
 | `KAGGLE_USERNAME` | dari `kaggle.json` |
-| `KAGGLE_KEY` | dari `kaggle.json` |
+| `KAGGLE_API_TOKEN` | dari `kaggle.json` |
 
-Variables opsional (kalau nama repo HF mau diganti): `LAUCA_DATA_REPO`, `LAUCA_CKPT_REPO`,
-`LAUCA_SFT_CKPT_REPO`, `LAUCA_CONFIG`.
+Variables opsional (kalau nama repo HF mau diganti): `KAWI_DATA_REPO`, `KAWI_CKPT_REPO`,
+`KAWI_SFT_CKPT_REPO`, `KAWI_CONFIG`.
 
 ## 3. Kaggle Secrets
 
@@ -62,18 +62,19 @@ Untuk saat ini dijalankan manual di notebook Kaggle GPU:
 
 ```bash
 kawi prep-sft data/raw/instruksi.jsonl --out-dir data/processed/sft
-kawi train --config configs/kawi-100m-sft.yaml   # init_from = best.pt hasil pretraining
+kawi train --config configs/kawi-100m-sft.yaml   # init_from = ckpt.pt hasil pretraining (bukan best.pt;
+           # ckpt.pt disimpan fp32 penuh, sedangkan best.pt setengah presisi fp16 untuk inferensi)
 kawi eval --ckpt artifacts/kawi-100m-sft/best.pt --golden data/eval/golden.jsonl \
            --out artifacts/kawi-100m-sft/eval.json
 kawi eval-code --ckpt artifacts/kawi-100m-sft/best.pt --tasks humaneval,mbpp \
            --out artifacts/kawi-100m-sft/eval.json
 ```
 
-Format data SFT dijelaskan di [data/README.md](../data/README.md). Unggah `best.pt` + `eval.json`
+Format data SFT dijelaskan di [data/README.md](../data/README.md). Unggah `ckpt.pt` + `eval.json`
 ke `KawiLM/kawi-100m-instruct-v2-ckpt`, lalu jalankan `release` dengan stage `instruct`.
 
 ## 6. Ablasi Kawi-20M
 
-Setelah data siap, eksperimen kecil bisa dijalankan dengan mengisi variable `LAUCA_CONFIG` =
-`configs/kawi-20m.yaml` dan `LAUCA_CKPT_REPO` = repo checkpoint terpisah (mis.
+Setelah data siap, eksperimen kecil bisa dijalankan dengan mengisi variable `KAWI_CONFIG` =
+`configs/kawi-20m.yaml` dan `KAWI_CKPT_REPO` = repo checkpoint terpisah (mis.
 `aryasep-a/kawi-20m-ablasi-ckpt`), lalu menjalankan `pretrain`. Kembalikan variable setelah selesai.

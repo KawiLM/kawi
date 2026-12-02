@@ -14,5 +14,9 @@ Simpan di `eval/results/<run>.manual.json` dengan format `{"<id>": skor}`.
 Untuk kategori yang tidak menghasilkan kode (mis. `konsep`), lewati aspek Kebenaran kode.
 Untuk kode, jalankan dulu sebelum menilai; jangan menilai dari tampilan saja.
 
-Tips: nilai secara buta. Acak urutan jawaban baseline vs kandidat dan sembunyikan nama model
-(`scripts/blind_ab.py`) supaya tidak bias.
+Tips: nilai secara buta tanpa skrip khusus. Prosedur manual blind A/B:
+1. Salin jawaban baseline dan kandidat ke satu berkas teks, acak urutannya,
+   dan ganti setiap nama model dengan label netral (mis. A dan B).
+2. Tulis urutan asli di tempat terpisah yang belum Anda buka saat menilai.
+3. Nilai setiap jawaban memakai rubrik di atas, lalu barulah petakan label
+   kembali ke model dan rata-ratakan skornya.
