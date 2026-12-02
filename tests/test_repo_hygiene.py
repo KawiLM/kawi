@@ -1,10 +1,7 @@
 """Penjaga kebersihan repo: artefak smoke test tidak boleh ikut ter-commit."""
 
-import re
 import subprocess
 from pathlib import Path
-
-import pytest
 
 _FORBIDDEN = ["corpus.jsonl", "code.jsonl", "eval.json"]
 _ROOT = Path(__file__).resolve().parents[1]
