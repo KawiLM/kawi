@@ -37,7 +37,7 @@ _NAMA_LAMA = "".join(("la", "uca"))
 
 def test_tanpa_nama_lama_di_file_tertrack():
     """Nama lama tidak boleh ada di file ter-track kecuali CHANGELOG (sejarah) dan docs/brand (A5)."""
-    allowed_prefixes = ("CHANGELOG.md", "docs/brand/")
+    allowed_prefixes = ("CHANGELOG.md", "docs/brand/", "tests/")  # tests/ boleh memuat literal nama lama untuk negasi
     tracked = _tracked()
     for name in sorted(tracked):
         if name.startswith(allowed_prefixes):
