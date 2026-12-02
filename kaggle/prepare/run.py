@@ -8,7 +8,8 @@
 PART = "py-p00"  # KAWI_PART
 DATA_REPO = "KawiLM/kawi-corpus"  # KAWI_DATA_REPO
 VOCAB_SIZE = 32000
-TOKENIZER_DOCS = 500_000
+TOKENIZER_DOCS = 120_000
+STAGE = "prepare"  # KAWI_STAGE: prepare | tokenizer
 
 REF = "main"  # KAWI_REF
 
@@ -61,8 +62,11 @@ try:
     print("tokenizer sudah ada di HF, dipakai ulang")
 except Exception:
     print(f"melatih tokenizer dari {TOKENIZER_DOCS:,} dokumen campuran (kode/Inggris/Indonesia) ...")
-    train_tokenizer(tokenizer_sample(TOKENIZER_DOCS), VOCAB_SIZE, tok_dir)
+    train_tokenizer(tokenizer_sample(TOKENIZER_DOCS, max_chars=6000), VOCAB_SIZE, tok_dir)
     api.upload_folder(folder_path=tok_dir, path_in_repo="tokenizer", repo_id=DATA_REPO, repo_type="dataset")
+    if STAGE == "tokenizer":
+        print("STAGE=tokenizer selesai: tokenizer terunggah. Sesi berikutnya langsung masuk sharding.")
+        sys.exit(0)
 
 # Dekontaminasi: soal + solusi + test HumanEval/MBPP dan soal MMLU bidang teknik
 # tidak boleh ikut data latih.
