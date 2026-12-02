@@ -103,3 +103,14 @@ def test_loader_mix_weights_must_be_positive(shard_dir):
         TokenLoader(shard_dir, "train", seq_len=32, mix={"": float("inf")})
     # mix valid tetap jalan
     TokenLoader(shard_dir, "train", seq_len=32, mix={"": 1.0}).batch(2)
+
+
+def test_sequential_includes_last_window(tmp_path):
+    """T-07: jendela terakhir valid tidak boleh terlewat (off-by-one)."""
+    arr = np.arange(13, dtype=np.uint16)
+    arr.tofile(tmp_path / "train_0000.bin")
+    ld = TokenLoader(tmp_path, "train", seq_len=4)
+    wins = list(ld.sequential(1))
+    assert sum(b[0].shape[0] for b in wins) == 3  # start 0, 4, 8
+    last = wins[-1]
+    assert last[0][0][0] == 8 and last[0][0][-1] == 11 and last[1][0][-1] == 12  # x: 8..11, y sampai 12

@@ -311,7 +311,7 @@ class TokenLoader:
             used = 0
             for mi in self.source_idx[src]:
                 m = self.maps[mi]
-                for start in range(0, len(m) - self.seq_len - 1, self.seq_len):
+                for start in range(0, len(m) - self.seq_len, self.seq_len):
                     if budget is not None and used >= budget:
                         break
                     chunk = np.asarray(m[start : start + self.seq_len + 1], dtype=np.int64)
