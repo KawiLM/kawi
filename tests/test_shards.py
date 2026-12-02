@@ -53,3 +53,23 @@ def test_val_shard_has_no_fim_or_metadata(tmp_path_factory, tokenizer_dir):
             assert special not in ids, f"token spesial {special} bocor ke shard val"
     train_ids = np.concatenate([np.fromfile(f, dtype=np.uint16) for f in sorted(out.glob("train_*.bin"))])
     assert 7 in train_ids, "train harus tetap berisi FIM"
+
+
+def test_small_corpus_val_fallback(tmp_path_factory, tokenizer_dir):
+    """T-02: korpus kecil (tanpa dokumen ke-val) tetap menghasilkan shard val + meta fallback."""
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).parent))
+    from conftest import make_corpus  # noqa: E402
+
+    from kawi.data.shards import TokenLoader, build_shards
+    from kawi.tokenizer import KawiTokenizer
+
+    out = tmp_path_factory.mktemp("shards_small")
+    meta = build_shards(make_corpus(20), KawiTokenizer(tokenizer_dir), out, val_every=200,
+                        min_chars=50, dedup=False)
+    assert list(out.glob("val_*.bin")), "korpus kecil harus tetap punya shard val"
+    assert meta["val"]["fallback"] is True
+    ld = TokenLoader(out, "val", seq_len=32)  # sebelum fix: FileNotFoundError
+    assert ld.batch(2)[0].shape == (2, 32)

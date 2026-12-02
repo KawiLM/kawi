@@ -186,6 +186,7 @@ def build_shards(
 
     for doc in iter_clean_docs(texts, stats=stats, kind=kind, **clean_kwargs):
         batch.append(doc)
+        last_doc = doc
         if len(batch) >= batch_docs:
             _flush_batch()
             if max_tokens and writers["train"].tokens >= max_tokens:
@@ -194,6 +195,14 @@ def build_shards(
     _flush_batch()
     for w in writers.values():
         w.flush()
+    fallback = False
+    if writers["val"].docs == 0 and writers["train"].docs > 0:
+        # Korpus terlalu kecil untuk split periodik: dokumen terakhir dipakai sebagai val
+        # supaya evaluasi tetap bisa jalan (TokenLoader(val) tidak gagal karena shard kosong).
+        ids = tokenizer.encode_batch([last_doc["text"]])[0]
+        writers["val"].add([1, *ids, 2], len(last_doc["text"].encode("utf-8")))
+        writers["val"].flush()
+        fallback = True
     meta = {
         "vocab_size": tokenizer.vocab_size,
         "dtype": "uint16",
@@ -204,6 +213,8 @@ def build_shards(
         "train": writers["train"].summary(),
         "val": writers["val"].summary(),
     }
+    if fallback:
+        meta["val"]["fallback"] = True
     name = f"meta_{part}.json" if part else "meta.json"
     (Path(out_dir) / name).write_text(json.dumps(meta, indent=2) + "\n")
     return meta
@@ -228,7 +239,10 @@ class TokenLoader:
                  mix: dict[str, float] | None = None) -> None:
         files = sorted(Path(data_dir).glob(f"{split}_*.bin"))
         if not files:
-            raise FileNotFoundError(f"tidak ada shard {split}_*.bin di {data_dir}")
+            raise FileNotFoundError(
+                f"tidak ada shard {split}_*.bin di {data_dir} — periksa val_every/--val-every "
+                f"(korpus kecil mungkin tidak menghasilkan dokumen val) dan jalankan prepare dulu"
+            )
         self.seq_len = seq_len
         self.rng = np.random.default_rng(seed)
         self.maps, srcs = [], []
