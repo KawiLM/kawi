@@ -11,7 +11,9 @@ train:
   mode: sft
   sft_path: artifacts/tiny/sft.jsonl
   tokenizer: artifacts/tiny/tokenizer
-  out_dir: artifacts/tiny/run        # lanjut checkpoint pretrain tiny
+  # Sengaja sama dengan kawi-tiny.yaml: job CI smoke-ddp menjalankan SFT
+  # sebagai lanjutan checkpoint pretrain (init_from ckpt.pt) di folder yang sama.
+  out_dir: artifacts/tiny/run
   init_from: artifacts/tiny/run/ckpt.pt
   micro_batch: 4
   grad_accum: 1
