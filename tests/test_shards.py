@@ -89,3 +89,17 @@ def test_val_every_must_be_positive(tokenizer_dir, tmp_path):
     with pytest.raises(ValueError, match="val_every"):
         build_shards(["teks dokumen cukup panjang untuk lolos filter bahasa Indonesia. " * 3],
                      KawiTokenizer(tokenizer_dir), tmp_path, val_every=0)
+
+
+def test_loader_mix_weights_must_be_positive(shard_dir):
+    """T-06: bobot mix total <= 0 atau tidak finit -> ValueError, bukan ZeroDivisionError/NaN."""
+    import pytest
+
+    with pytest.raises(ValueError, match="mix"):
+        TokenLoader(shard_dir, "train", seq_len=32, mix={"": 0.0})
+    with pytest.raises(ValueError, match="mix"):
+        TokenLoader(shard_dir, "train", seq_len=32, mix={"": float("nan")})
+    with pytest.raises(ValueError, match="mix"):
+        TokenLoader(shard_dir, "train", seq_len=32, mix={"": float("inf")})
+    # mix valid tetap jalan
+    TokenLoader(shard_dir, "train", seq_len=32, mix={"": 1.0}).batch(2)

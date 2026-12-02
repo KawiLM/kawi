@@ -266,6 +266,12 @@ class TokenLoader:
             if missing:
                 raise ValueError(f"sumber {missing} ada di mix tapi tidak punya shard {split}")
             total = sum(mix[s] for s in self.sources)
+            bad = [s for s in self.sources if not (np.isfinite(mix[s]) and mix[s] > 0)]
+            if bad:
+                raise ValueError(
+                    f"bobot mix untuk sumber {sorted(set(bad) | set(self.sources))} tidak valid: "
+                    f"total bobot harus > 0 dan finit (mix={mix})"
+                )
             self.weights = {s: mix[s] / total for s in self.sources}
         else:
             tot = self.sizes.sum()
