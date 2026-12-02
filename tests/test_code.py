@@ -172,3 +172,14 @@ def test_make_completer_passes_repetition_penalty():
     comp2 = make_completer(StubModel(), StubTok(), repetition_penalty=1.2)
     comp2("def f():")
     assert captured["repetition_penalty"] == 1.2
+
+
+def test_run_program_reason_classification():
+    """run_program harus mengembalikan alasan terklasifikasi, bukan sekadar passed False."""
+    ok = run_program("print('halo')")
+    assert ok["passed"] and ok["reason"] == "ok"
+    assert run_program("while True: pass", timeout=1.0)["reason"] == "timeout"
+    assert run_program("assert 1 == 2")["reason"] == "assertion"
+    oom = run_program("b = bytearray(1 << 40)")  # RLIMIT_AS 1 GiB di launcher anak
+    assert not oom["passed"] and oom["reason"] == "memory", oom
+    assert run_program("raise ValueError('x')")["reason"] == "runtime"

@@ -54,11 +54,34 @@ _LAUNCHER = (
 )
 
 
+def _classify(returncode: int, stderr: str) -> str:
+    """Klasifikasikan kegagalan program anak: timeout/memory/assertion/runtime.
+
+    OOM di bawah RLIMIT_AS muncul sebagai MemoryError di traceback (exit 1) atau
+    SIGKILL (-9) bila allocator mati sebelum Python bisa menaikkan MemoryError.
+    """
+    if "MemoryError" in stderr:
+        return "memory"
+    if returncode == -9:
+        return "memory"
+    if returncode < 0:
+        return "runtime"
+    if "AssertionError" in stderr:
+        return "assertion"
+    return "runtime"
+
+
 def run_program(code: str, timeout: float = 5.0) -> dict:
     """Jalankan program di direktori sementara. Lolos jika exit code 0 dalam batas waktu.
 
     Limit memori/CPU/ukuran file diset oleh `_LAUNCHER` di proses anak (thread-safe),
-    bukan lewat `preexec_fn` yang tidak boleh dipakai dari thread."""
+    bukan lewat `preexec_fn` yang tidak boleh dipakai dari thread.
+
+    Hasil memuat `reason`: ok | timeout | memory | assertion | runtime.
+    Catatan jujur: OOM proses anak TIDAK memunculkan MemoryError di proses induk
+    (dulu ada `except MemoryError` di sini yang tidak pernah terpicu — kode mati,
+    kini dihapus); kegagalan memori hanya terlihat lewat returncode/stderr anak.
+    """
     with tempfile.TemporaryDirectory() as d:
         f = Path(d) / "prog.py"
         f.write_text(code, encoding="utf-8")
@@ -68,11 +91,11 @@ def run_program(code: str, timeout: float = 5.0) -> dict:
                 [sys.executable, "-I", "-B", "-c", _LAUNCHER, str(timeout), str(f)],
                 cwd=d, env=env, capture_output=True, timeout=timeout,
             )
-            return {"passed": r.returncode == 0, "error": r.stderr.decode(errors="replace")[-300:]}
+            stderr = r.stderr.decode(errors="replace")[-300:]
+            reason = "ok" if r.returncode == 0 else _classify(r.returncode, stderr)
+            return {"passed": r.returncode == 0, "error": stderr, "reason": reason}
         except subprocess.TimeoutExpired:
-            return {"passed": False, "error": "timeout"}
-        except MemoryError:
-            return {"passed": False, "error": "memory limit"}
+            return {"passed": False, "error": "timeout", "reason": "timeout"}
 
 
 def load_tasks(name: str, limit: int | None = None) -> list[dict]:
