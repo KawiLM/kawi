@@ -54,6 +54,7 @@ import json  # noqa: E402
 import shutil  # noqa: E402
 
 from huggingface_hub import HfApi, hf_hub_download  # noqa: E402
+from huggingface_hub.errors import EntryNotFoundError, HTTPError  # noqa: E402
 
 from kawi.data.code import Decontaminator  # noqa: E402
 from kawi.data.shards import build_shards  # noqa: E402
@@ -66,11 +67,32 @@ part = PARTS[PART]
 api = HfApi()
 api.create_repo(DATA_REPO, repo_type="dataset", private=True, exist_ok=True)
 tok_dir = f"{TMP}/tokenizer"
-try:
+
+
+def download_tokenizer(tmp: str) -> bool:
+    """Coba unduh tokenizer dari DATA_REPO. True bila kedua file berhasil didapat."""
     for f in ("tokenizer.json", "tokenizer_meta.json"):
-        hf_hub_download(DATA_REPO, f"tokenizer/{f}", repo_type="dataset", local_dir=TMP)
+        hf_hub_download(DATA_REPO, f"tokenizer/{f}", repo_type="dataset", local_dir=tmp)
+    return (Path(tmp, "tokenizer", "tokenizer.json").exists()
+            and Path(tmp, "tokenizer", "tokenizer_meta.json").exists())
+
+
+tok_ready = False
+try:
+    tok_ready = download_tokenizer(TMP)
+except (OSError, EntryNotFoundError, HTTPError) as e:
+    # Spesifik: jaringan/repo tidak ada (RepositoryNotFoundError turunan OSError)
+    # atau file tokenizer belum ada (EntryNotFoundError). Try luas dulu
+    # menyembunyikan bug di sesi Kaggle.
+    print(f"unduhan tokenizer gagal ({type(e).__name__}: {e}); akan melatih tokenizer baru")
+
+if tok_ready:
     print("tokenizer sudah ada di HF, dipakai ulang")
-except Exception:
+    if STAGE == "tokenizer":
+        print("STAGE=tokenizer selesai: tokenizer sudah tersedia di DATA_REPO. "
+              "Sesi berikutnya langsung masuk sharding.")
+        sys.exit(0)
+else:
     print(f"melatih tokenizer dari {TOKENIZER_DOCS:,} dokumen campuran (kode/Inggris/Indonesia) ...")
     train_tokenizer(tokenizer_sample(TOKENIZER_DOCS, max_chars=6000), VOCAB_SIZE, tok_dir)
     api.upload_folder(folder_path=tok_dir, path_in_repo="tokenizer", repo_id=DATA_REPO, repo_type="dataset")

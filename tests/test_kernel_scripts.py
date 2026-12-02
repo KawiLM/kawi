@@ -75,3 +75,39 @@ def test_sh_rc_returns_code_without_raising():
     sh_rc = _extract_func("sh_rc")
     assert sh_rc("true") == 0
     assert sh_rc("exit 3") == 3  # sebelum fix: CalledProcessError
+
+
+# --- kaggle/prepare/run.py: kegagalan unduhan tokenizer & STAGE=tokenizer ---
+
+import re  # noqa: E402
+
+_PREPARE_CANDIDATES = [
+    Path(__file__).resolve().parents[1] / "kaggle" / "prepare" / "run.py",
+    Path("kaggle/prepare/run.py"),
+]
+srcp = next((p.read_text() for p in _PREPARE_CANDIDATES if p.exists()), "")
+
+
+def test_prepare_tokenizer_no_broad_except():
+    """Unduhan tokenizer dibungkus try spesifik, bukan except Exception terlalu luas."""
+    assert srcp, "kaggle/prepare/run.py harus ada"
+    assert "except Exception" not in srcp, "catch terlalu luas di sekitar unduhan tokenizer"
+    assert re.search(r"except \(OSError, ", srcp)
+
+
+def test_prepare_stage_tokenizer_exits_both_branches():
+    """STAGE=tokenizer harus exit di kedua cabang setelah tokenizer dipastikan ada."""
+    branches = [m.start() for m in re.finditer(r'if STAGE == "tokenizer":', srcp)]
+    assert len(branches) >= 2, "STAGE=tokenizer harus ditangani di cabang unduh-sukses dan cabang latih"
+    for i in branches:
+        seg = srcp[i: i + 400]
+        assert "sys.exit(0)" in seg, "cabang STAGE=tokenizer harus exit setelah tokenizer dipastikan ada"
+
+
+def test_prepare_no_retrain_when_tokenizer_ready():
+    """Tokenizer yang sudah ada tidak boleh dilatih ulang; latih hanya di cabang gagal-unduh."""
+    i_ready = srcp.index("if tok_ready:")
+    i_else = srcp.index("else:", i_ready)
+    i_train = srcp.index("train_tokenizer(")
+    assert i_ready < i_else < i_train, "train_tokenizer harus hanya di cabang gagal-unduh"
+(Perketat try unduhan tokenizer & STAGE=tokenizer exit dua cabang)
