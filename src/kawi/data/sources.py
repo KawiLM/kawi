@@ -73,7 +73,7 @@ def _scd(lang: str, i: int) -> Source:
 
 
 PARTS: dict[str, Part] = {
-    # --- Indonesia (mix 20%) ---
+    # --- Indonesia (mix 15%) ---
     "id-p00": Part("text", [Source(WIKI, ["20231101.id/*.parquet"], config_name="20231101.id"),
                             Source(FW2, ["data/ind_Latn/test/*.parquet"], config_name="ind_Latn")],
                    langid=True, notes="Wikipedia id + FineWeb-2 ind_Latn test"),
@@ -81,22 +81,22 @@ PARTS: dict[str, Part] = {
                    max_tokens=1_000_000_000),
     "id-p02": Part("text", [Source(FW2, ["data/ind_Latn/train/000_00001.parquet"], config_name="ind_Latn")],
                    max_tokens=1_000_000_000),
-    # --- Inggris edukatif (mix 30%) ---
+    # --- Inggris edukatif (mix 25%) ---
     "en-p00": Part("text", [Source(FW_EDU, [f"fineweb-edu-dedup/train-{i:05d}-of-00234.parquet" for i in (0, 1)],
                             config_name="fineweb-edu-dedup")], max_tokens=1_000_000_000),
     "en-p01": Part("text", [Source(FW_EDU, [f"fineweb-edu-dedup/train-{i:05d}-of-00234.parquet" for i in (2, 3)],
                             config_name="fineweb-edu-dedup")], max_tokens=1_000_000_000),
-    # --- Python edukatif (mix 20%) ---
+    # --- Python edukatif (mix 18%) ---
     "py-p00": Part("code", [Source(PY_EDU, [f"data/train-{i:05d}-of-00125.parquet" for i in range(0, 40)], 3)],
                    max_tokens=1_200_000_000, fim_rate=0.5, meta_rate=0.5),
     "py-p01": Part("code", [Source(PY_EDU, [f"data/train-{i:05d}-of-00125.parquet" for i in range(40, 80)], 3)],
                    max_tokens=1_200_000_000, fim_rate=0.5, meta_rate=0.5),
-    # --- 12 bahasa lain (mix 22%) ---
+    # --- 12 bahasa lain (mix 20%) ---
     "code-p00": Part("code", [_scd(lang, 0) for lang in CODE_LANGS], max_tokens=1_200_000_000, fim_rate=0.5,
                      meta_rate=0.5),
     "code-p01": Part("code", [_scd(lang, 1) for lang in CODE_LANGS], max_tokens=1_200_000_000, fim_rate=0.5,
                      meta_rate=0.5),
-    # --- commit, issue, notebook (mix 8%): bahan belajar review, debugging, dan penjelasan ---
+    # --- commit, issue, notebook (mix 7%): bahan belajar review, debugging, dan penjelasan ---
     "git-p00": Part("code", [_scd("git-commits-cleaned", 0), _scd("github-issues-filtered-structured", 0),
                              _scd("jupyter-scripts-dedup-filtered", 0)], max_tokens=600_000_000),
     # --- tanya-jawab teknik (mix 15%): server, Linux, database, jaringan, keamanan, elektronika, ML ---
