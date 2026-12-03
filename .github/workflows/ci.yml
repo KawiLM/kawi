@@ -20,7 +20,7 @@ jobs:
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install -e ".[dev]"
-      - run: ruff check src tests scripts kaggle
+      - run: ruff check src tests scripts kaggle docs
       - run: pytest -v
       - name: Validasi config & golden set
         run: |
