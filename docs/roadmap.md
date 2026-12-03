@@ -17,9 +17,10 @@ keputusan ada di [PLAN.md](PLAN.md).
 - [x] Golden set engineering 48 prompt (10 kemampuan, 12 bidang)
 - [x] Otomasi Kaggle + GitHub Actions + Hugging Face; CI smoke end-to-end
 
-Gerbang: CI hijau, semua test lulus. **Lolos.**
+Gerbang: CI hijau, semua test lulus, autograd NumPy identik dengan PyTorch. **Lolos** — audit eksternal
+dari empat pihak selesai dan temuan utamanya sudah diperbaiki (sisanya kutunda di `docs/_deferred/`).
 
-## F1. Data & tokenizer
+## F1. Data & tokenizer (fase aktif)
 
 - [ ] Terima Terms of Use StarCoderData di Hugging Face
 - [ ] Jalankan `prepare-data` per bagian, satu per satu: `py-p00` (melatih tokenizer) ->
@@ -30,6 +31,9 @@ Gerbang: CI hijau, semua test lulus. **Lolos.**
 
 Gerbang: >= 6 miliar token train tersedia di semua sumber `mix` (`py`, `code`, `git`, `tech`, `en`, `id`); fertility kode Python
 <= 0,35 token/byte; tidak ada token spesial di dalam data.
+
+Risiko F1: persetujuan Terms of Use StarCoderData di Hugging Face belum diterima. Tanpa itu, F1
+belum bisa mulai; tidak ada jalan pintas ke fase berikutnya.
 
 ## F2. Ablasi Kawi-20M
 
@@ -51,6 +55,9 @@ Gerbang: resep final dipilih berdasarkan bpb per sumber, dicatat di `docs/experi
 Gerbang (target jujur untuk 100M / 5B token): bpb turun stabil di semua sumber; HumanEval
 pass@1 >= 2%; MBPP pass@1 >= 3%; FIM menghasilkan kode yang ter-parse. MMLU teknik dicatat
 sebagai garis dasar (di 100M wajar dekat acak, 0,25).
+
+Risiko F3: throughput T4 belum pernah diukur. `tok_s` wajib diukur di sesi Kaggle pertama sebelum
+estimasi minggu pretraining dianggap final.
 
 ## F4. Kawi-100M-Instruct (SFT)
 

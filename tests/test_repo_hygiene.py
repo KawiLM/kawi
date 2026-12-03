@@ -1,5 +1,6 @@
 """Penjaga kebersihan repo: artefak smoke test tidak boleh ikut ter-commit."""
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -52,6 +53,29 @@ def test_versi_konsisten_dengan_pyproject():
     import kawi
 
     assert kawi.__version__ == importlib.metadata.version("kawi")
+
+
+def test_versionsinkron_plan():
+    """Versi di baris Status PLAN.md harus sama dengan pyproject.toml."""
+    teks_py = (_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    mv = re.search(r'^version\s*=\s*"([^"]+)"', teks_py, re.M)
+    assert mv, "pyproject.toml harus memuat baris version"
+    versi = mv.group(1)
+    teks = (_ROOT / "docs" / "PLAN.md").read_text()
+    m = re.search(r"\|\s*Status\s*\|\s*v(\d[\w.]*)", teks)
+    assert m, "baris Status di docs/PLAN.md harus memuat versi v<digits>"
+    assert m.group(1) == versi, (
+        f"versi di PLAN.md ({m.group(1)}) berbeda dari pyproject.toml ({versi})"
+    )
+
+
+_ENTRI_INTERNAL = ["kawi-worked.txt", "verification-*.md", "*.zip", "docs/_internal/"]
+
+
+def test_gitignore_menutup_bahan_internal():
+    gi = (_ROOT / ".gitignore").read_text()
+    for entri in _ENTRI_INTERNAL:
+        assert entri in gi, f".gitignore harus memuat {entri}"
 
 
 def test_setup_md_tanpa_nama_secret_lama():

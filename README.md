@@ -30,6 +30,7 @@ Sudah jalan:
 Belum:
 
 - Pretraining belum dimulai; belum ada checkpoint model yang dirilis.
+- F0 (fondasi) sudah selesai dan teraudit; fase aktif sekarang F1 (data & tokenizer).
 
 ## Cara pakai
 

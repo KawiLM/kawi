@@ -18,7 +18,7 @@ kemampuan, strategi teknis, dan cara mengukur kemajuan. Tahapan per fase ada di
 | Keluarga model | **Kawi Base** (pretraining), **Kawi Instruct** (instruksi), **Kawi Agent** (model + kemampuan alat) |
 | Pengembang | aryasep-a |
 | Lisensi | Kode: MIT. Bobot model: Apache-2.0 |
-| Status | v0.3.2.dev0, pipeline siap, pretraining belum dimulai |
+| Status | v0.3.2.dev0 — F0 (fondasi) selesai dan teraudit; fase aktif F1 (data & tokenizer); pretraining belum dimulai |
 | Slogan | "Engineering intelligence, built from first principles." / "Kecerdasan engineering, dibangun dari dasar." |
 
 **Kawi adalah model, bukan produk.** Kawi bukan aplikasi chat, bukan kumpulan script atau
@@ -35,6 +35,17 @@ Karakter Kawi sebagai engineer:
 - **Dwibahasa**: menjawab dalam bahasa pengguna; kode, nama fungsi, perintah, dan pesan error tetap apa adanya.
 - **Bertanggung jawab**: menolak membantu tindakan yang merugikan (malware, akses tanpa izin), tetapi
   tetap membantu keamanan defensif, audit, dan hardening.
+
+### Status fase (Desember 2026)
+
+- **F0 Fondasi: selesai.** Autograd NumPy teruji identik dengan PyTorch, arsitektur dan
+  pipeline siap. Audit eksternal dari empat pihak sudah selesai; temuan yang bisa diperbaiki
+  sudah beres, sisanya (butuh GPU) kutunda di [docs/_deferred/](_deferred/).
+- **F1 Data & tokenizer: fase aktif.** Persetujuan Terms of Use StarCoderData di Hugging Face
+  adalah gerbang pertamanya.
+- **F2-F4 Ablasi, base, dan instruct: tahap jangka menengah.** Dimulai setelah gerbang F1
+  lolos, berhenti di Kawi-100M-Instruct.
+
 
 ## 2. Visi
 

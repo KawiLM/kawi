@@ -36,3 +36,9 @@ eval/results/*.json
 corpus.jsonl
 code.jsonl
 eval.json
+
+# bahan kerja internal (tidak untuk repo publik)
+kawi-worked.txt
+verification-*.md
+*.zip
+docs/_internal/
