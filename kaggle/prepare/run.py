@@ -23,6 +23,9 @@ import sys
 # "[Errno 9] Bad file descriptor" saat streaming parquet. Pakai HTTP biasa.
 os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
 os.environ.setdefault("HF_HUB_ENABLE_HF_TRANSFER", "0")
+# Stall HTTP streaming (read timed out) jangan mematikan sesi; retry bawaan
+# bekerja kalau timeout eksplisit dan tidak terlalu kecil.
+os.environ.setdefault("HF_HUB_DOWNLOAD_TIMEOUT", "30")
 
 TMP = "/kaggle/tmp" if os.path.isdir("/kaggle/tmp") else "/tmp"
 
@@ -64,6 +67,8 @@ from kawi.eval.mc import load_mc  # noqa: E402
 from kawi.tokenizer import KawiTokenizer, train_tokenizer  # noqa: E402
 
 part = PARTS[PART]
+assert re.fullmatch(r"[\w.-]+/[\w.-]+", DATA_REPO), (
+    f"DATA_REPO tidak valid: {DATA_REPO!r} (format owner/name) — cek sed workflow")
 api = HfApi()
 api.create_repo(DATA_REPO, repo_type="dataset", private=True, exist_ok=True)
 tok_dir = f"{TMP}/tokenizer"
@@ -114,10 +119,20 @@ if PART.split("-")[0] in ("py", "code", "git", "tech", "en"):
 
 out = f"{TMP}/shards"
 shutil.rmtree(out, ignore_errors=True)
+
+
+def _progress(docs: int, tokens: int, elapsed_s: float) -> None:
+    """Logging progres tiap batch supaya sesi Kaggle bisa didiagnosis dari luar."""
+    rate = tokens / max(elapsed_s, 1.0)
+    print(f"[{PART}] docs={docs:,} train_tokens={tokens:,} "
+          f"elapsed={elapsed_s / 60:.1f}m speed={rate:,.0f} tok/s", flush=True)
+
+
 meta = build_shards(stream_part(PART), KawiTokenizer(tok_dir), out, part=PART, kind=part.kind,
                     shard_tokens=250_000_000, batch_docs=1024, min_chars=50 if part.kind == "code" else 200,
                     require_indonesian=part.langid, fim_rate=part.fim_rate, meta_rate=part.meta_rate,
-                    max_tokens=part.max_tokens, decontam=decontam)
+                    max_tokens=part.max_tokens, decontam=decontam,
+                    progress=_progress, stop_after_s=10 * 3600)
 print(json.dumps(meta, indent=2))
 api.upload_folder(folder_path=out, path_in_repo="shards", repo_id=DATA_REPO, repo_type="dataset",
                   commit_message=f"shard {PART}: {meta['train']['tokens']:,} token train")

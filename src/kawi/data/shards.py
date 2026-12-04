@@ -9,7 +9,8 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Iterable
+import time
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 import numpy as np
@@ -131,6 +132,8 @@ def build_shards(
     meta_rate: float = 0.0,
     max_tokens: int = 0,
     seed: int = 0,
+    progress: Callable[[int, int, float], None] | None = None,
+    stop_after_s: float = 0.0,
     **clean_kwargs,
 ) -> dict:
     """Tulis shard train/val. Setiap dokumen ke-`val_every` masuk val (deterministik).
@@ -152,6 +155,7 @@ def build_shards(
         raise ValueError("vocab_size > 65535 tidak muat di uint16")
     rng = np.random.default_rng(seed)
     stats: dict = {}
+    t0 = time.monotonic()
     writers = {s: ShardWriter(out_dir, s, shard_tokens, prefix) for s in ("train", "val")}
     batch: list[dict] = []
     i = 0
@@ -191,8 +195,16 @@ def build_shards(
         last_doc = doc
         if len(batch) >= batch_docs:
             _flush_batch()
+            if progress:
+                progress(i, writers["train"].tokens, time.monotonic() - t0)
             if max_tokens and writers["train"].tokens >= max_tokens:
                 stats["berhenti"] = "max_tokens"
+                break
+            if stop_after_s > 0 and time.monotonic() - t0 >= stop_after_s:
+                # Batas waktu sesi: berhenti rapi, writer di-flush, meta tetap
+                # ditulis dengan penanda "time_guard" agar shard parsial bisa
+                # diunggah dan sesi berikutnya melanjutkan.
+                stats["berhenti"] = "time_guard"
                 break
     _flush_batch()
     for w in writers.values():

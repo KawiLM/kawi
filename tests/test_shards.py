@@ -114,3 +114,29 @@ def test_sequential_includes_last_window(tmp_path):
     assert sum(b[0].shape[0] for b in wins) == 3  # start 0, 4, 8
     last = wins[-1]
     assert last[0][0][0] == 8 and last[0][0][-1] == 11 and last[1][0][-1] == 12  # x: 8..11, y sampai 12
+
+
+def test_build_shards_progress_callback(tmp_path, tokenizer_dir, corpus):
+    from kawi.data.shards import build_shards
+    from kawi.tokenizer import KawiTokenizer
+
+    calls = []
+    build_shards(corpus, KawiTokenizer(tokenizer_dir), tmp_path, val_every=10,
+                 batch_docs=32, min_chars=50, dedup=False,
+                 progress=lambda docs, tokens, elapsed: calls.append((docs, tokens)))
+    assert calls, "progress callback tidak dipanggil"
+    docs_last, tokens_last = calls[-1]
+    assert docs_last > 0 and tokens_last > 0
+
+
+def test_build_shards_time_guard(tmp_path, tokenizer_dir, corpus):
+    from kawi.data.shards import build_shards
+    from kawi.tokenizer import KawiTokenizer
+
+    meta = build_shards(corpus, KawiTokenizer(tokenizer_dir), tmp_path, val_every=10,
+                        batch_docs=8, min_chars=50, dedup=False, stop_after_s=0.0)
+    assert meta["filter"].get("berhenti") in (None, "max_tokens")
+    # stop_after_s sangat kecil: harus berhenti rapi dengan penanda time_guard
+    meta = build_shards(corpus, KawiTokenizer(tokenizer_dir), tmp_path, val_every=10,
+                        batch_docs=1, min_chars=50, dedup=False, stop_after_s=1e-9)
+    assert meta["filter"].get("berhenti") == "time_guard"
