@@ -156,10 +156,18 @@ def stream_source(src: Source) -> Iterator[dict]:
     else:
         from datasets import load_dataset
 
-        if src.config_name:  # repo multi-config (config sudah membawa daftar file): tanpa data_files
-            rows = load_dataset(src.repo, name=src.config_name, split="train", streaming=True)
-        else:
-            rows = load_dataset(src.repo, data_files=src.files, split="train", streaming=True)
+        # data_files SELALU dikirim: config_name hanya pilih builder; tanpa
+        # data_files, load_dataset me-stream SELURUH split config (mis. 152 GB
+        # untuk fineweb-2 ind_Latn train) dan mengabaikan src.files sepenuhnya.
+        # Verifikasi: load_dataset_builder resolve tepat src.files baik glob
+        # maupun eksplisit, dengan atau tanpa config_name (6 Des 2026).
+        rows = load_dataset(
+            src.repo,
+            name=src.config_name,
+            data_files=src.files,
+            split="train",
+            streaming=True,
+        )
     for r in rows:
         if not keep(r, src):
             continue
