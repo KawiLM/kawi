@@ -44,15 +44,18 @@ sh(f"{sys.executable} -m pip install -q -e '{TMP}/Kawi[hub]'")
 sys.path.insert(0, f"{TMP}/Kawi/src")
 os.chdir(f"{TMP}/Kawi")
 if not os.environ.get("HF_TOKEN"):
-    # Jalur utama: Kaggle Secrets (tambahkan secret bernama HF_TOKEN di
-    # kaggle.com -> Settings -> Secrets sebelum menjalankan kernel).
-    from kaggle_secrets import UserSecretsClient
+    token_file = Path("/kaggle/input/kawi-creds/hf_token.txt")
+    if token_file.exists():
+        os.environ["HF_TOKEN"] = token_file.read_text().strip()
+    else:  # fallback: secret Kaggle yang di-attach manual
+        from kaggle_secrets import UserSecretsClient
 
-    os.environ["HF_TOKEN"] = UserSecretsClient().get_secret("HF_TOKEN")
+        os.environ["HF_TOKEN"] = UserSecretsClient().get_secret("HF_TOKEN")
 
 import json  # noqa: E402
 import threading  # noqa: E402
 import time  # noqa: E402
+from pathlib import Path  # noqa: E402
 
 import torch  # noqa: E402
 import yaml  # noqa: E402
