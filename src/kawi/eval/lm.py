@@ -9,7 +9,7 @@ import torch
 
 @torch.no_grad()
 def bits_per_byte(
-    model, tokenizer, loader, batch_size: int = 8, max_tokens: int = 1_000_000, device: str = "cpu",
+    model, tokenizer, loader, batch_size: int = 8, max_tokens: int = 1_000_000, device: str | None = None,
     source: str | None = None,
 ) -> dict:
     """Hitung loss rata-rata per token dan bits-per-byte pada shard val.
@@ -18,9 +18,10 @@ def bits_per_byte(
     jadi bisa dibandingkan antar-tokenizer dan antar-ukuran vocab.
     """
     model.eval()
+    dev = torch.device(device) if device is not None else next(model.parameters()).device
     nats, toks, nbytes = 0.0, 0, 0
     for x, y in loader.sequential(batch_size, max_tokens, source=source):
-        xt, yt = torch.from_numpy(x).to(device), torch.from_numpy(y).to(device)
+        xt, yt = torch.from_numpy(x).to(dev), torch.from_numpy(y).to(dev)
         _, loss = model(xt, yt)
         nats += loss.item() * y.size
         toks += y.size
@@ -37,12 +38,20 @@ def bits_per_byte(
 
 
 def make_generator(
-    model, tokenizer, device: str = "cpu", max_new_tokens: int = 256, temperature: float = 0.0, seed: int = 0
+    model, tokenizer, device: str | None = None, max_new_tokens: int = 256, temperature: float = 0.0, seed: int = 0
 ):
-    """Kembalikan fungsi prompt -> jawaban memakai template chat Kawi."""
+    """Kembalikan fungsi prompt -> jawaban memakai template chat Kawi.
+
+    `device` default None = turunkan dari parameter model (aman untuk GPU).
+    """
     from kawi.tokenizer import END, EOS
 
-    g = torch.Generator(device=device).manual_seed(seed)
+    dev = torch.device(device) if device is not None else next(model.parameters()).device
+    try:
+        g = torch.Generator(device=dev).manual_seed(seed)
+    except (RuntimeError, ValueError):
+        # device tanpa dukungan Generator (mis. meta) -> fallback CPU
+        g = torch.Generator(device="cpu").manual_seed(seed)
 
     def _gen(prompt: str, system: str | None = None) -> str:
         msgs = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": prompt}]
@@ -50,7 +59,7 @@ def make_generator(
         budget = model.cfg.max_seq_len - len(ids)
         if budget <= 0:
             return ""
-        x = torch.tensor([ids], device=device)
+        x = torch.tensor([ids], device=dev)
         out = model.generate(x, max_new_tokens=min(max_new_tokens, budget), temperature=temperature,
                              stop_ids=(END, EOS), generator=g)
         return tokenizer.decode(out[0, len(ids):].tolist())
