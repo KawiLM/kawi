@@ -187,6 +187,8 @@ class Kawi(nn.Module):
                 f"prompt {idx.shape[1]} token melebihi konteks {self.cfg.max_seq_len}; potong dulu prompt-nya"
             )
         self.eval()
+        dev = next(self.parameters()).device
+        idx = idx.to(dev)
         kv = [[None, None] for _ in self.layers]
         logits, _ = self(idx, kv_caches=kv)
         pos = idx.shape[1]
