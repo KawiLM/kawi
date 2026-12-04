@@ -1,47 +1,47 @@
-# Fondasi: neural network & backpropagation dari nol
+# Foundations: neural network & backpropagation from scratch
 
-`src/kawi/scratch/` adalah implementasi Kawi paling dasar: tanpa PyTorch, hanya NumPy.
-Tujuannya memahami dan **membuktikan** setiap langkah matematika yang nanti dijalankan PyTorch
-di GPU, bukan untuk melatih model produksi.
+`src/kawi/scratch/` is the most basic Kawi implementation: no PyTorch, only NumPy.
+Its purpose is to understand and **prove** every piece of math that PyTorch will later run
+on the GPU — not to train a production model.
 
-## Isi
+## Contents
 
-| File | Isi |
+| File | Contents |
 |---|---|
-| `autograd.py` | `Tensor` dengan graf komputasi dan `backward()` (urutan topologis + aturan rantai). Operasi: `+`, `*`, `@`, pangkat, `exp`, `log`, `sum`, `mean`, `reshape`, `transpose`, `take_rows` (embedding), `masked_fill`, `softmax`, `silu`; `cross_entropy` dan `rms_norm` |
-| `model.py` | `TinyLM`: 1 blok transformer (RMSNorm pre-norm, attention kausal, SwiGLU, embedding di-tie) dan `adam_step` (Adam manual) |
+| `autograd.py` | `Tensor` with a computation graph and `backward()` (topological order + chain rule). Operations: `+`, `*`, `@`, power, `exp`, `log`, `sum`, `mean`, `reshape`, `transpose`, `take_rows` (embedding), `masked_fill`, `softmax`, `silu`; plus `cross_entropy` and `rms_norm` |
+| `model.py` | `TinyLM`: 1 transformer block (RMSNorm pre-norm, causal attention, SwiGLU, tied embedding) and `adam_step` (manual Adam) |
 
-Broadcasting ditangani `_unbroadcast`: gradien dijumlahkan kembali ke bentuk asli operand.
+Broadcasting is handled by `_unbroadcast`: gradients are summed back to the operand's original shape.
 
-## Bukti kebenaran (`tests/test_scratch.py`)
+## Correctness proofs (`tests/test_scratch.py`)
 
-1. **Finite differences**: gradien setiap operasi dibandingkan dengan turunan numerik
-   \( (f(x+\epsilon) - f(x-\epsilon)) / 2\epsilon \) (toleransi 1e-6).
-2. **Identik dengan PyTorch**: blok transformer yang sama ditulis di PyTorch (float64) dengan
-   bobot yang sama; loss berbeda < 1e-9 dan gradien setiap parameter sama (toleransi 1e-9).
-3. **Belajar**: `TinyLM` + Adam manual menurunkan loss pola sederhana di bawah 0,1.
+1. **Finite differences**: the gradient of every operation is compared with the numerical
+   derivative \( (f(x+\epsilon) - f(x-\epsilon)) / 2\epsilon \) (tolerance 1e-6).
+2. **Identical to PyTorch**: the same transformer block written in PyTorch (float64) with
+   the same weights; loss differs by < 1e-9 and the gradient of every parameter matches (tolerance 1e-9).
+3. **It learns**: `TinyLM` + manual Adam drives the loss on a simple pattern below 0.1.
 
-## Pemetaan ke model produksi
+## Mapping to the production model
 
-| Konsep | `kawi.scratch` | `kawi.model` (PyTorch) |
+| Concept | `kawi.scratch` | `kawi.model` (PyTorch) |
 |---|---|---|
 | Embedding | `emb.take_rows(idx)` | `nn.Embedding` |
-| Posisi | embedding posisi belajar | RoPE (tanpa parameter) |
-| Normalisasi | `rms_norm` | `RMSNorm` |
-| Attention | 1 head penuh, mask `triu` | multi-head GQA, `scaled_dot_product_attention` kausal, KV cache |
-| MLP | SwiGLU `(silu(h W1) * h W3) W2` | sama (`gate_proj`, `up_proj`, `down_proj`) |
-| Output | `x @ emb.T` (di-tie) | `lm_head` di-tie ke embedding |
-| Loss | `cross_entropy` manual | `F.cross_entropy` |
-| Backprop | `Tensor.backward()` | `loss.backward()` (autograd PyTorch) |
+| Positions | learned positional embedding | RoPE (no parameters) |
+| Normalization | `rms_norm` | `RMSNorm` |
+| Attention | 1 full head, `triu` mask | multi-head GQA, causal `scaled_dot_product_attention`, KV cache |
+| MLP | SwiGLU `(silu(h W1) * h W3) W2` | same (`gate_proj`, `up_proj`, `down_proj`) |
+| Output | `x @ emb.T` (tied) | `lm_head` tied to the embedding |
+| Loss | manual `cross_entropy` | `F.cross_entropy` |
+| Backprop | `Tensor.backward()` | `loss.backward()` (PyTorch autograd) |
 | Optimizer | `adam_step` | `torch.optim.AdamW` + cosine LR, grad clip, fp16 GradScaler |
 
-Selisih produksi dari versi scratch hanya soal **efisiensi** (kernel GPU, presisi campuran,
-paralel 2 GPU) dan **skala**, bukan soal algoritma. Itu sebabnya Kawi memakai PyTorch untuk
-produksi tanpa melanggar prinsip "dibangun dari nol": arsitektur, tokenizer, data, training
-loop, dan evaluasi tetap ditulis sendiri, dan tidak ada bobot pretrained yang dipakai.
+The production differences from the scratch version are only about **efficiency** (GPU kernels, mixed
+precision, 2-GPU parallelism) and **scale**, not algorithm. That is why Kawi uses PyTorch for
+production without breaking the "built from scratch" principle: the architecture, tokenizer, data,
+training loop, and evaluation are still written by hand, and no pretrained weights are used.
 
-## Latihan lanjutan yang disarankan
+## Recommended follow-up exercises
 
-- Tambah RoPE dan multi-head ke `TinyLM`, lalu uji ulang terhadap PyTorch.
-- Tulis gradient checkpointing manual untuk memahami trade-off memori vs komputasi.
-- Bandingkan Adam dengan SGD+momentum di `TinyLM` dan catat kurva loss.
+- Add RoPE and multi-head to `TinyLM`, then re-verify against PyTorch.
+- Write manual gradient checkpointing to understand the memory vs compute trade-off.
+- Compare Adam with SGD+momentum on `TinyLM` and plot the loss curves.

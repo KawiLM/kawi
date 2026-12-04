@@ -1,89 +1,89 @@
 # Kawi
 
-Aku sedang membangun pipeline untuk melatih model bahasa dari nol; pretraining belum dimulai.
+I'm building a pipeline to train a language model from scratch; pretraining has not started yet.
 
-Mau mencoba cepat? Butuh Python 3.10+ dan torch (lihat bagian Cara pakai):
+Want to try it quickly? You need Python 3.10+ and torch (see Usage):
 
 ```bash
 pip install -e '.[dev,hub]'
 python -m pytest -q
 ```
 
-## Apa ini
+## What is this
 
-Kawi adalah pipeline untuk melatih model bahasa gaya Llama (decoder-only dengan
-RMSNorm, RoPE, SwiGLU, GQA) sepenuhnya dari nol. Autograd, arsitektur, tokenizer
-BPE, pipeline data, pretraining, SFT, evaluasi, dan ekspor — semuanya kutulis di
-repo ini. Modelnya dwibahasa Indonesia-Inggris. Aku tidak memakai bobot pretrained,
-tidak memakai API model pihak ketiga, dan tidak melakukan distilasi dari model lain.
+Kawi is a pipeline for training a Llama-style language model (decoder-only with
+RMSNorm, RoPE, SwiGLU, GQA) entirely from scratch. Autograd, the architecture, the
+BPE tokenizer, the data pipeline, pretraining, SFT, evaluation, and export — I wrote
+all of it in this repo. The model is bilingual Indonesian-English. I use no pretrained
+weights, no third-party model APIs, and no distillation from other models.
 
 ## Status
 
-Daftar singkat komponen yang sudah ada dan yang belum.
+A quick list of what exists and what doesn't yet.
 
-Sudah jalan:
+Working:
 
-- Tokenizer BPE dan pipeline data (pembersihan, FIM, dekontaminasi, shard).
-- Arsitektur model, pretraining dan SFT, ekspor ke format Hugging Face Llama.
-- Evaluasi bits-per-byte, evaluasi kode berbasis eksekusi, pilihan ganda, gerbang rilis.
+- BPE tokenizer and data pipeline (cleaning, FIM, decontamination, sharding).
+- Model architecture, pretraining and SFT, export to Hugging Face Llama format.
+- Bits-per-byte evaluation, execution-based code evaluation, multiple choice, release gate.
 
-Belum:
+Not yet:
 
-- Pretraining belum dimulai; belum ada checkpoint model yang dirilis.
-- F0 (fondasi) sudah selesai dan teraudit; fase aktif sekarang F1 (data & tokenizer).
+- Pretraining has not started; no model checkpoints released.
+- F0 (foundations) is done and audited; the active phase is now F1 (data & tokenizer).
 
-## Cara pakai
+## Usage
 
-Mulai dari instalasi, lalu coba perintah CLI utamanya:
+Start with installation, then try the main CLI commands:
 
 ```bash
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -e '.[dev,hub]'
 ```
 
-Setelah terpasang, perintah CLI ini siap kamu pakai:
+Once installed, these CLI commands are ready to use:
 
 ```bash
-kawi tokenizer  # latih tokenizer BPE dari korpus
-kawi prepare    # bersihkan + tokenisasi korpus ke shard biner
-kawi prep-sft   # bersihkan data instruksi (dedup + cek kontaminasi golden set)
-kawi train      # pretraining / SFT dari config YAML
-kawi eval       # bits-per-byte (total & per sumber data) + golden set
-kawi eval-mc    # pilihan ganda (MMLU-Indo / bebasUTBK dan tugas lokal): akurasi & perplexity
-kawi eval-code  # HumanEval / MBPP / tugas lokal: eksekusi unit test, pass@k
-kawi gate       # bandingkan hasil eval kandidat vs rilis sebelumnya
-kawi export     # ekspor checkpoint ke format Hugging Face (Llama)
-kawi generate   # coba model dari terminal
+kawi tokenizer  # train the BPE tokenizer from the corpus
+kawi prepare    # clean + tokenize the corpus into binary shards
+kawi prep-sft   # clean instruction data (dedup + golden-set contamination check)
+kawi train      # pretraining / SFT from a YAML config
+kawi eval       # bits-per-byte (total & per data source) + golden set
+kawi eval-mc    # multiple choice (MMLU-Indo / bebasUTBK and local tasks): accuracy & perplexity
+kawi eval-code  # HumanEval / MBPP / local tasks: run unit tests, pass@k
+kawi gate       # compare candidate eval results against the previous release
+kawi export     # export a checkpoint to Hugging Face (Llama) format
+kawi generate   # try the model from the terminal
 ```
 
-Contoh menghasilkan teks dari checkpoint:
+Example of generating text from a checkpoint:
 
 ```bash
 kawi generate --ckpt artifacts/run/best.pt --tokenizer artifacts/tokenizer \
               --prompt "def add(a, b):" --suffix "    return c"
 ```
 
-Untuk menjalankan test:
+To run the tests:
 
 ```bash
 python -m pytest -q
 ```
 
-## Struktur
+## Structure
 
-Pohon direktori utama repo, biar kamu tahu harus mulai membaca dari mana:
+The main directory tree of the repo, so you know where to start reading:
 
 ```
-src/kawi/         pustaka utama: model, tokenizer, data, train, eval, export
-configs/          config YAML pretraining dan SFT
-data/             script penyiapan sumber data
-eval/             tugas evaluasi (kode, pilihan ganda, golden set)
-kaggle/           kernel untuk prepare dan pretraining di Kaggle
-scripts/          script pendukung
-docs/             dokumentasi arsitektur, evaluasi, rencana, dan brand
-tests/            test pytest
+src/kawi/         main library: model, tokenizer, data, train, eval, export
+configs/          YAML configs for pretraining and SFT
+data/             scripts for preparing data sources
+eval/             evaluation tasks (code, multiple choice, golden set)
+kaggle/           kernels for prepare and pretraining on Kaggle
+scripts/          helper scripts
+docs/             documentation for architecture, evaluation, roadmap, and brand
+tests/            pytest tests
 ```
 
-## Lisensi
+## License
 
-Kode: MIT. Bobot model (setelah dirilis): Apache-2.0.
+Code: MIT. Model weights (once released): Apache-2.0.

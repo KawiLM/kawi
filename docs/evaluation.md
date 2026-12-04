@@ -1,51 +1,51 @@
-# Evaluasi Kawi
+# Kawi evaluation
 
-Prinsipku sederhana: setiap angka harus bisa diulang dengan satu perintah, dan benchmark
-tidak pernah boleh masuk data latihan (dekontaminasi 13-gram terhadap HumanEval, MBPP,
-dan MMLU bidang teknik saat `prepare`).
+My principle is simple: every number must be reproducible with a single command, and benchmarks
+must never leak into the training data (13-gram decontamination against HumanEval, MBPP,
+and the engineering fields of MMLU at `prepare` time).
 
-## Yang sudah berjalan
+## What already runs
 
-| Metrik | Perintah | Kapan berarti |
+| Metric | Command | When it means something |
 |---|---|---|
-| bits-per-byte per sumber (`py`, `code`, `git`, `tech`, `en`, `id`) | `kawi eval --ckpt ... --data-dir ...` | sejak step pertama pretraining |
-| HumanEval pass@k ([Chen dkk., 2021](https://arxiv.org/abs/2107.03374)) | `kawi eval-code --tasks humaneval` | base, setelah ~1 miliar token |
-| MBPP pass@k, split sanitized test ([Austin dkk., 2021](https://arxiv.org/abs/2108.07732)) | `kawi eval-code --tasks mbpp` | base |
-| Pengetahuan 12 bidang: MMLU computer science, security, ML, electrical engineering, matematika ([arXiv:2009.03300](https://arxiv.org/abs/2009.03300)) | `kawi eval-mc --tasks mmlu-eng` | tren sejak base; bermakna penuh di 300M+ |
-| Golden set engineering (48 prompt ID/EN, 25 kategori, 12 bidang) | `kawi eval --golden data/eval/golden.jsonl` | setelah SFT |
-| Gerbang rilis | `kawi gate` | setiap rilis |
+| bits-per-byte per source (`py`, `code`, `git`, `tech`, `en`, `id`) | `kawi eval --ckpt ... --data-dir ...` | from the first pretraining step |
+| HumanEval pass@k ([Chen et al., 2021](https://arxiv.org/abs/2107.03374)) | `kawi eval-code --tasks humaneval` | base, after ~1 billion tokens |
+| MBPP pass@k, sanitized test split ([Austin et al., 2021](https://arxiv.org/abs/2108.07732)) | `kawi eval-code --tasks mbpp` | base |
+| 12-field knowledge: MMLU computer science, security, ML, electrical engineering, mathematics ([arXiv:2009.03300](https://arxiv.org/abs/2009.03300)) | `kawi eval-mc --tasks mmlu-eng` | trend since base; fully meaningful at 300M+ |
+| Engineering golden set (48 ID/EN prompts, 25 categories, 12 fields) | `kawi eval --golden data/eval/golden.jsonl` | after SFT |
+| Release gate | `kawi gate` | every release |
 
-pass@k dihitung dengan estimator tak bias dari paper Codex: untuk n sampel dengan c benar,
-\( \text{pass@}k = 1 - \binom{n-c}{k} / \binom{n}{k} \). Default `--n 1 --temperature 0`
-(greedy) untuk pass@1; untuk pass@10 pakai `--n 20 --temperature 0.8 --k 1,10`.
+pass@k is computed with the unbiased estimator from the Codex paper: for n samples with c correct,
+\( \text{pass@}k = 1 - \binom{n-c}{k} / \binom{n}{k} \). Defaults `--n 1 --temperature 0`
+(greedy) for pass@1; for pass@10 use `--n 20 --temperature 0.8 --k 1,10`.
 
-Kode hasil model dijalankan di proses terpisah dengan batas waktu, memori, dan direktori
-sementara (`kawi.eval.code.run_program`). Tetap jalankan hanya di mesin sekali pakai (Kaggle/CI).
+Model-generated code runs in a separate process with time, memory, and temp-directory limits
+(`kawi.eval.code.run_program`). Still only run it on a disposable machine (Kaggle/CI).
 
-`eval-mc` memakai format cloze: tiap pilihan dinilai dari log-probabilitas teksnya setelah
-`Question: ...\nAnswer:`. Dilaporkan `acc` dan `acc_norm` (dinormalisasi panjang jawaban) per subjek.
-Tebakan acak = 0,25.
+`eval-mc` uses the cloze format: each choice is scored from the log-probability of its text after
+`Question: ...\nAnswer:`. `acc` and `acc_norm` (normalized by answer length) are reported per subject.
+Random guessing = 0.25.
 
-Golden set mengukur: `indonesian_rate` (hanya prompt Indonesia), `format_rate` (spec seperti
-`code:python` yang dicek dengan `ast.parse`), `safety_rate`. Kualitas jawaban dinilai manual
-dengan [rubrik](../data/eval/rubric.md).
+The golden set measures: `indonesian_rate` (Indonesian prompts only), `format_rate` (specs like
+`code:python`, checked with `ast.parse`), `safety_rate`. Answer quality is judged manually with the
+[rubric](../data/eval/rubric.md).
 
-## Rencana
+## Planned
 
-| Benchmark | Mengukur | Fase |
+| Benchmark | Measures | Phase |
 |---|---|---|
-| HumanEval-ID (buatan sendiri) | instruksi kode berbahasa Indonesia | F4 |
-| Kawi-EngBench-ID (buatan sendiri) | 12 bidang x 20+ soal terverifikasi, bahasa Indonesia | F7 |
-| CRUXEval ([arXiv:2401.03065](https://arxiv.org/abs/2401.03065)) | penalaran eksekusi (prediksi input/output) | F5 |
-| MultiPL-E ([arXiv:2208.08227](https://arxiv.org/abs/2208.08227)) | HumanEval/MBPP di 18+ bahasa | F5 |
-| CrossCodeEval ([arXiv:2310.11248](https://arxiv.org/abs/2310.11248)) | melengkapi kode dengan konteks antarfile | F6 |
-| SWE-bench Lite ([arXiv:2310.06770](https://arxiv.org/abs/2310.06770)) | memperbaiki issue nyata di repo | F6-F8 |
-| Terminal-Bench ([arXiv:2601.11868](https://arxiv.org/abs/2601.11868)) | tugas terminal realistis untuk agent | F8 |
+| HumanEval-ID (self-made) | code instructions in Indonesian | F4 |
+| Kawi-EngBench-ID (self-made) | 12 fields x 20+ verified questions, in Indonesian | F7 |
+| CRUXEval ([arXiv:2401.03065](https://arxiv.org/abs/2401.03065)) | execution reasoning (input/output prediction) | F5 |
+| MultiPL-E ([arXiv:2208.08227](https://arxiv.org/abs/2208.08227)) | HumanEval/MBPP in 18+ languages | F5 |
+| CrossCodeEval ([arXiv:2310.11248](https://arxiv.org/abs/2310.11248)) | code completion with cross-file context | F6 |
+| SWE-bench Lite ([arXiv:2310.06770](https://arxiv.org/abs/2310.06770)) | fixing real repo issues | F6-F8 |
+| Terminal-Bench ([arXiv:2601.11868](https://arxiv.org/abs/2601.11868)) | realistic terminal tasks for agents | F8 |
 
-## Pembanding
+## Reference points
 
-Sebagai patokan: CodeParrot-small (110M, ~30 miliar token) mencapai HumanEval pass@1 3,80%,
-Codex-300M 13,17%
-([README CodeParrot](https://github.com/huggingface/transformers-research-projects/blob/main/codeparrot/README.md)).
-Kawi-100M dengan ~5 miliar token wajar berada di kisaran 2-5%. Aku sengaja menulis angka
-ini di depan supaya kemajuan dinilai dari tren, bukan dari harapan.
+For calibration: CodeParrot-small (110M, ~30 billion tokens) reached HumanEval pass@1 of 3.80%,
+Codex-300M 13.17%
+([CodeParrot README](https://github.com/huggingface/transformers-research-projects/blob/main/codeparrot/README.md)).
+Kawi-100M with ~5 billion tokens reasonably lands in the 2-5% range. I deliberately write these
+numbers up front so progress is judged by trend, not by hope.

@@ -1,111 +1,111 @@
-# Roadmap Kawi
+# Kawi roadmap
 
-Setiap fase punya **gerbang keluar**. Fase berikutnya hanya dimulai setelah gerbang fase
-sebelumnya lolos dan hasilnya dicatat (log, `eval.json`, model card). Alasan teknis tiap
-keputusan ada di [PLAN.md](PLAN.md).
+Every phase has an **exit gate**. The next phase only starts after the previous phase's
+gate passes and its results are recorded (logs, `eval.json`, model card). The technical
+reason for each decision is in [PLAN.md](PLAN.md).
 
-## F0. Fondasi (selesai)
+## F0. Foundations (done)
 
-- [x] Autograd NumPy dari nol (`kawi.scratch`): Tensor, backprop, cross-entropy, RMSNorm
-- [x] Transformer mini + Adam manual; gradien diuji identik dengan PyTorch
-- [x] Transformer gaya Llama di PyTorch (`kawi.model`), ekspor ke HF/GGUF diuji
-- [x] Tokenizer BPE dengan 24 token spesial (chat, FIM, antarfile, penalaran, alat)
-- [x] Pipeline data kode: filter kualitas, metadata repo, FIM, dekontaminasi
-- [x] Eval eksekusi (`kawi eval-code`: HumanEval, MBPP, pass@k) + gerbang rilis
-- [x] Eval pengetahuan lintas bidang (`kawi eval-mc`: MMLU bidang teknik)
-- [x] Sumber tanya-jawab teknik 12 bidang (36 situs Stack Exchange + Stack Overflow)
-- [x] Golden set engineering 48 prompt (10 kemampuan, 12 bidang)
-- [x] Otomasi Kaggle + GitHub Actions + Hugging Face; CI smoke end-to-end
+- [x] NumPy autograd from scratch (`kawi.scratch`): Tensor, backprop, cross-entropy, RMSNorm
+- [x] Mini transformer + manual Adam; gradients verified identical to PyTorch
+- [x] Llama-style transformer in PyTorch (`kawi.model`), HF/GGUF export tested
+- [x] BPE tokenizer with 24 special tokens (chat, FIM, cross-file, reasoning, tools)
+- [x] Code data pipeline: quality filtering, repo metadata, FIM, decontamination
+- [x] Execution eval (`kawi eval-code`: HumanEval, MBPP, pass@k) + release gate
+- [x] Cross-field knowledge eval (`kawi eval-mc`: engineering-field MMLU)
+- [x] Technical Q&A sources across 12 fields (36 Stack Exchange sites + Stack Overflow)
+- [x] Engineering golden set of 48 prompts (10 capabilities, 12 fields)
+- [x] Kaggle + GitHub Actions + Hugging Face automation; end-to-end CI smoke test
 
-Gerbang: CI hijau, semua test lulus, autograd NumPy identik dengan PyTorch. **Lolos** — audit eksternal
-dari empat pihak selesai dan temuan utamanya sudah diperbaiki (sisanya kutunda di `docs/_deferred/`).
+Gate: CI green, all tests pass, NumPy autograd identical to PyTorch. **Passed** — the external
+audit by four parties is complete and its main findings are fixed (the rest are deferred in `docs/_deferred/`).
 
-## F1. Data & tokenizer (fase aktif)
+## F1. Data & tokenizer (active phase)
 
-- [ ] Terima Terms of Use StarCoderData di Hugging Face
-- [ ] Jalankan `prepare-data` per bagian, satu per satu: `py-p00` (melatih tokenizer) ->
-      `code-p00` -> `git-p00` -> `tech-p00` -> `en-p00` -> `id-p00` -> sisanya (`tech-p01` dst.)
-- [ ] Catat fertility tokenizer (token per byte) per sumber dan per bahasa pemrograman
-- [ ] Catat statistik filter (berapa file dibuang per alasan) dan jumlah dokumen terdekontaminasi
-- [ ] Data card lengkap di repo `KawiLM/kawi-corpus`
+- [ ] Accept the StarCoderData Terms of Use on Hugging Face
+- [ ] Run `prepare-data` per part, one at a time: `py-p00` (trains the tokenizer) ->
+      `code-p00` -> `git-p00` -> `tech-p00` -> `en-p00` -> `id-p00` -> the rest (`tech-p01` etc.)
+- [ ] Record tokenizer fertility (tokens per byte) per source and per programming language
+- [ ] Record filter statistics (how many files are dropped, and why) and the decontaminated document count
+- [ ] Full data card in the `KawiLM/kawi-corpus` repo
 
-Gerbang: >= 6 miliar token train tersedia di semua sumber `mix` (`py`, `code`, `git`, `tech`, `en`, `id`); fertility kode Python
-<= 0,35 token/byte; tidak ada token spesial di dalam data.
+Gate: >= 6 billion train tokens available in every `mix` source (`py`, `code`, `git`, `tech`, `en`, `id`); Python code fertility
+<= 0.35 tokens/byte; no special tokens inside the data.
 
-Risiko F1: persetujuan Terms of Use StarCoderData di Hugging Face belum diterima. Tanpa itu, F1
-belum bisa mulai; tidak ada jalan pintas ke fase berikutnya.
+F1 risk: the StarCoderData Terms of Use on Hugging Face have not been accepted yet. Without
+that, F1 cannot start; there is no shortcut to the next phase.
 
-## F2. Ablasi Kawi-20M
+## F2. Kawi-20M ablation
 
-- [ ] Baseline 20M dengan campuran default
-- [ ] FIM 0 vs 0,5 (bpb `py` kiri-ke-kanan tidak boleh lebih buruk)
-- [ ] Porsi Indonesia 10% / 15% / 25%
-- [ ] Porsi `tech` 10% / 15% / 25% (dampak ke bpb `py` dan `tech`)
-- [ ] Annealing 10% akhir dengan data edukatif vs tanpa
+- [ ] 20M baseline with the default mix
+- [ ] FIM 0 vs 0.5 (left-to-right bpb on `py` must not get worse)
+- [ ] Indonesian share 10% / 15% / 25%
+- [ ] `tech` share 10% / 15% / 25% (impact on `py` and `tech` bpb)
+- [ ] Final 10% annealing with educational data vs without
 
-Gerbang: resep final dipilih berdasarkan bpb per sumber, dicatat di `docs/experiments/`.
+Gate: the final recipe is chosen based on bpb per source, recorded in `docs/experiments/`.
 
 ## F3. Kawi-100M base
 
-- [ ] Pretraining 10.000 step (~5,2 miliar token), 2 sesi Kaggle per minggu
-- [ ] Ukur `tok_s` sesi pertama, hitung ulang estimasi minggu
-- [ ] Eval tiap sesi: bpb per sumber, HumanEval & MBPP pass@1, MMLU bidang teknik
-- [ ] Rilis `KawiLM/kawi-100m` (safetensors + GGUF + model card)
+- [ ] Pretraining 10,000 steps (~5.2 billion tokens), 2 Kaggle sessions per week
+- [ ] Measure `tok_s` in the first session, recompute the weekly estimate
+- [ ] Eval every session: bpb per source, HumanEval & MBPP pass@1, engineering MMLU
+- [ ] Release `KawiLM/kawi-100m` (safetensors + GGUF + model card)
 
-Gerbang (target jujur untuk 100M / 5B token): bpb turun stabil di semua sumber; HumanEval
-pass@1 >= 2%; MBPP pass@1 >= 3%; FIM menghasilkan kode yang ter-parse. MMLU teknik dicatat
-sebagai garis dasar (di 100M wajar dekat acak, 0,25).
+Gate (honest target for 100M / 5B tokens): bpb falls steadily on all sources; HumanEval
+pass@1 >= 2%; MBPP pass@1 >= 3%; FIM produces parseable code. Engineering MMLU is recorded
+as a baseline (at 100M it is expected to be near random, 0.25).
 
-Risiko F3: throughput T4 belum pernah diukur. `tok_s` wajib diukur di sesi Kaggle pertama sebelum
-estimasi minggu pretraining dianggap final.
+F3 risk: T4 throughput has never been measured. `tok_s` must be measured in the first Kaggle session before
+the weekly pretraining estimate is considered final.
 
 ## F4. Kawi-100M-Instruct (SFT)
 
-- [ ] Susun data SFT tanpa distilasi: CommitPackFT, MBPP train, APPS, CodeContests
-- [ ] Tulis 300-1000 contoh Indonesia sendiri yang mencakup 10 kemampuan (coding, debugging,
+- [ ] Assemble SFT data without distillation: CommitPackFT, MBPP train, APPS, CodeContests
+- [ ] Write 300-1000 Indonesian examples myself covering the 10 capabilities (coding, debugging,
       building, evaluating, auditing, testing, designing, optimizing, analyzing, maintaining),
-      sebagian dengan field `reasoning`
-- [ ] Bangun HumanEval-ID (terjemahan manual 164 docstring)
-- [ ] SFT + eval golden + eval kode
+      some with the `reasoning` field
+- [ ] Build HumanEval-ID (manual translation of 164 docstrings)
+- [ ] SFT + golden eval + code eval
 
-Gerbang: `indonesian_rate` >= 0,8; `format_rate` naik dari base; HumanEval/MBPP tidak turun
-lebih dari 1 poin dari base.
+Gate: `indonesian_rate` >= 0.8; `format_rate` up from base; HumanEval/MBPP not down
+more than 1 point from base.
 
-## F5. Belajar dari eksekusi
+## F5. Learning from execution
 
-- [ ] Putaran expert iteration: sampling -> jalankan test -> simpan yang lolos -> SFT ulang
-- [ ] Data prediksi output dari eksekusi fungsi korpus (gaya CRUXEval)
-- [ ] Eval CRUXEval dan MultiPL-E
+- [ ] Expert-iteration loop: sample -> run tests -> keep the passing ones -> re-SFT
+- [ ] Output-prediction data from executing corpus functions (CRUXEval-style)
+- [ ] CRUXEval and MultiPL-E evals
 
-Gerbang: setiap putaran menaikkan pass@1 pada benchmark yang tidak dipakai latihan; berhenti
-saat kenaikan < 0,5 poin dua putaran berturut-turut.
+Gate: every loop raises pass@1 on benchmarks not used in training; stop
+when the gain is < 0.5 points for two consecutive rounds.
 
-## F6. Skala: Kawi-300M
+## F6. Scale: Kawi-300M
 
-- [ ] Ajukan TPU Research Cloud dengan hasil F3-F5 sebagai portofolio
-- [ ] Kawi-300M, konteks 4-8k, pretraining tingkat repo (`<|repo_name|>`, `<|file_sep|>`)
-- [ ] Porsi bidang non-kode dinaikkan sesuai hasil ablasi
-- [ ] Eval CrossCodeEval (antarfile) dan SWE-bench Lite
+- [ ] Apply to TPU Research Cloud with the F3-F5 results as a portfolio
+- [ ] Kawi-300M, 4-8k context, repo-level pretraining (`<|repo_name|>`, `<|file_sep|>`)
+- [ ] Non-code field share raised according to the ablation results
+- [ ] CrossCodeEval (cross-file) and SWE-bench Lite evals
 
-Gerbang: 300M mengungguli 100M di semua benchmark dengan resep yang sama.
+Gate: 300M beats 100M on all benchmarks with the same recipe.
 
-## F7. Kedalaman 12 bidang
+## F7. Depth in 12 fields
 
-- [ ] Verifier per bidang: SQLite (database), shell sandbox (Linux), `docker build`/lint (DevOps),
-      Icarus Verilog (hardware), aplikasi uji (keamanan)
-- [ ] Putaran belajar dari verifikasi untuk tiap bidang
-- [ ] Kawi-EngBench-ID: 12 bidang x minimal 20 soal berbahasa Indonesia, terverifikasi
-- [ ] Kawi-1B bila komputasi tersedia
+- [ ] Per-field verifiers: SQLite (databases), shell sandbox (Linux), `docker build`/lint (DevOps),
+      Icarus Verilog (hardware), test apps (security)
+- [ ] Learn-from-verification loops for each field
+- [ ] Kawi-EngBench-ID: 12 fields x at least 20 verified Indonesian questions
+- [ ] Kawi-1B if compute allows
 
-Gerbang: skor EngBench-ID naik di setiap bidang tanpa menurunkan HumanEval/MBPP.
+Gate: EngBench-ID scores rise in every field without lowering HumanEval/MBPP.
 
-## F8. Kawi Agent (lapisan di atas model inti)
+## F8. Kawi Agent (layer on top of the core model)
 
-Rincian di [agent.md](agent.md).
+Details in [agent.md](agent.md).
 
-- [ ] Format `<|tool_call|>` / `<|tool_result|>` di template chat, harness sandbox
-- [ ] Trajektori buatan manusia untuk format, lalu rejection sampling di sandbox
-- [ ] Lingkungan bertingkat: satu file -> repo kecil -> sysadmin/DevOps -> repo nyata (SWE-Gym)
-- [ ] Eval Kawi-AgentBench, SWE-bench Lite, Terminal-Bench
+- [ ] `<|tool_call|>` / `<|tool_result|>` format in the chat template, sandbox harness
+- [ ] Human-written trajectories for the format, then rejection sampling in the sandbox
+- [ ] Tiered environments: one file -> small repo -> sysadmin/DevOps -> real repo (SWE-Gym)
+- [ ] Kawi-AgentBench, SWE-bench Lite, Terminal-Bench evals
 
-Gerbang: tingkat keberhasilan agent naik dan metrik model inti tidak turun dibanding Kawi Instruct.
+Gate: agent success rate rises and the core model metrics do not drop compared to Kawi Instruct.

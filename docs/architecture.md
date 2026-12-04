@@ -1,87 +1,87 @@
-# Arsitektur & anggaran komputasi
+# Architecture & compute budget
 
-## Kenapa gaya Llama
+## Why Llama-style
 
-Aku menulis Kawi dari nol di PyTorch (`src/kawi/model/model.py`, ~200 baris), tetapi nama
-modul dan konvensinya sengaja kutiru dari `LlamaForCausalLM`. Alasannya sederhana:
+I wrote Kawi from scratch in PyTorch (`src/kawi/model/model.py`, ~200 lines), but the
+module names and conventions deliberately mirror `LlamaForCausalLM`. The reason is simple:
 
-- **RMSNorm** pre-norm, **SwiGLU** MLP, **RoPE** (konvensi `rotate_half`), tanpa bias.
-- **GQA** (12 head query, 4 head KV): KV cache 3x lebih kecil, inferensi lebih ringan.
-- **Embedding di-tie** dengan `lm_head`: hemat 24,6 juta parameter pada vocab 32k.
-- Inisialisasi normal 0,02; proyeksi residual (`o_proj`, `down_proj`) diskalakan `1/sqrt(2L)`.
+- **RMSNorm** pre-norm, **SwiGLU** MLP, **RoPE** (`rotate_half` convention), no bias.
+- **GQA** (12 query heads, 4 KV heads): 3x smaller KV cache, lighter inference.
+- **Tied** embedding with `lm_head`: saves 24.6 million parameters on a 32k vocab.
+- Normal init 0.02; residual projections (`o_proj`, `down_proj`) scaled by `1/sqrt(2L)`.
 
-Dengan mengikuti konvensi yang sama, bobot Kawi bisa langsung dipakai ekosistem yang
-sudah ada (transformers, llama.cpp, Ollama, vLLM) tanpa kode khusus.
-`tests/test_pipeline.py` memastikan logit hasil ekspor sama dengan model asli
-(toleransi 1e-4) dan template chat-nya identik.
+By following the same conventions, Kawi's weights plug straight into the existing
+ecosystem (transformers, llama.cpp, Ollama, vLLM) with no special code.
+`tests/test_pipeline.py` verifies that the exported logits match the original model
+(tolerance 1e-4) and that the chat template is identical.
 
 ## Tokenizer
 
-BPE byte-level (pre-tokenizer GPT-2) 32.000 token, dilatih dari 500 ribu dokumen campuran
-(~45% kode dari bagian `py`/`code`/`git`, ~10% tanya-jawab teknik, ~17% Inggris, ~28% Indonesia). Normalisasi mode kode tidak
-menyentuh indentasi, jadi BPE belajar token untuk blok spasi/tab. Token spesial punya ID tetap
-dan sudah ada sejak pretraining supaya tahap berikutnya tidak perlu mengubah vocab:
+Byte-level BPE (GPT-2 pre-tokenizer), 32,000 tokens, trained from 500 thousand mixed documents
+(~45% code from the `py`/`code`/`git` parts, ~10% technical Q&A, ~17% English, ~28% Indonesian). Code-mode normalization
+does not touch indentation, so BPE learns tokens for blocks of spaces/tabs. Special tokens have fixed IDs
+and exist from the start of pretraining so later phases never need to change the vocab:
 
-| ID | Token | Fungsi |
+| ID | Token | Purpose |
 |---|---|---|
 | 0 | `<\|pad\|>` | padding |
-| 1 | `<\|bos\|>` | awal dokumen |
-| 2 | `<\|eos\|>` | akhir dokumen (pretraining) |
-| 3-5 | `<\|system\|>` `<\|user\|>` `<\|assistant\|>` | peran chat |
-| 6 | `<\|end\|>` | akhir giliran chat (stop token instruct) |
+| 1 | `<\|bos\|>` | document start |
+| 2 | `<\|eos\|>` | document end (pretraining) |
+| 3-5 | `<\|system\|>` `<\|user\|>` `<\|assistant\|>` | chat roles |
+| 6 | `<\|end\|>` | end of chat turn (instruct stop token) |
 | 7-9 | `<\|fim_prefix\|>` `<\|fim_middle\|>` `<\|fim_suffix\|>` | fill-in-the-middle |
-| 10 | `<\|repo_name\|>` | metadata nama repo |
-| 11 | `<\|file_sep\|>` | pemisah path/file (konteks antarfile) |
-| 12-13 | `<\|think\|>` `<\|/think\|>` | blok penalaran (field `reasoning` di SFT) |
-| 14-15 | `<\|tool_call\|>` `<\|tool_result\|>` | interaksi alat (fase agen) |
-| 16-23 | `<\|reserved_0\|>` ... `<\|reserved_7\|>` | cadangan |
+| 10 | `<\|repo_name\|>` | repo name metadata |
+| 11 | `<\|file_sep\|>` | path/file separator (cross-file context) |
+| 12-13 | `<\|think\|>` `<\|/think\|>` | reasoning blocks (`reasoning` field in SFT) |
+| 14-15 | `<\|tool_call\|>` `<\|tool_result\|>` | tool interaction (agent phase) |
+| 16-23 | `<\|reserved_0\|>` ... `<\|reserved_7\|>` | reserved |
 
-String token spesial yang muncul di dalam data mentah dihapus (`strip_special`), jadi data
-tidak bisa menyuntikkan token kontrol.
+Special-token strings appearing in raw data are removed (`strip_special`), so the data
+cannot inject control tokens.
 
-### Format FIM
+### FIM format
 
-Dokumen kode diubah ke FIM dengan peluang `fim_rate` (default 0,5), dipotong di dua titik acak
-tingkat karakter:
+Code documents are converted to FIM with probability `fim_rate` (default 0.5), cut at two random
+character-level points:
 
-- PSM: `<|fim_prefix|>awal<|fim_suffix|>akhir<|fim_middle|>tengah<|eos|>`
-- SPM: `<|fim_prefix|><|fim_suffix|>akhir<|fim_middle|>awal tengah<|eos|>`
+- PSM: `<|fim_prefix|>start<|fim_suffix|>end<|fim_middle|>middle<|eos|>`
+- SPM: `<|fim_prefix|><|fim_suffix|>end<|fim_middle|>start middle<|eos|>`
 
-Saat inferensi: `kawi generate --prompt "awal" --suffix "akhir"`.
+At inference: `kawi generate --prompt "start" --suffix "end"`.
 
-## Campuran data
+## Data mix
 
-`TokenLoader` mengambil sampel shard per sumber sesuai bobot `train.mix` di config
-(`py` 0,18, `code` 0,20, `git` 0,07, `tech` 0,15, `en` 0,25, `id` 0,15). Nama sumber diambil dari prefiks
-nama bagian (`py-p00` -> `py`). Rincian sumber di [data/README.md](../data/README.md).
+`TokenLoader` samples shards per source according to the `train.mix` weights in the config
+(`py` 0.18, `code` 0.20, `git` 0.07, `tech` 0.15, `en` 0.25, `id` 0.15). Source names come from the prefix
+of the part name (`py-p00` -> `py`). Source details in [data/README.md](../data/README.md).
 
-## Anggaran komputasi Kawi-100M
+## Kawi-100M compute budget
 
-| Item | Nilai |
+| Item | Value |
 |---|---|
-| Parameter | 100.092.672 |
-| Konteks | 2048 token |
-| Token target | 10.000 step x 524.288 token = 5,24 miliar (~52 token/parameter) |
-| FLOP training (~6·N·D) | ~3,1 x 10^18 (belum termasuk attention, yang naik di konteks 2048) |
-| Batch | 4 seq x 2048 x 32 akumulasi x 2 GPU |
-| Sesi | 650 menit, 2x seminggu |
+| Parameters | 100,092,672 |
+| Context | 2048 tokens |
+| Target tokens | 10,000 steps x 524,288 tokens = 5.24 billion (~52 tokens/parameter) |
+| Training FLOP (~6·N·D) | ~3.1 x 10^18 (excluding attention, which grows at 2048 context) |
+| Batch | 4 seq x 2048 x 32 accumulation x 2 GPUs |
+| Sessions | 650 minutes, 2x per week |
 
-Throughput nyata di 2x T4 belum diukur. Sesi pertama mencatat `tok_s` di `log.jsonl`;
-dari situ hitung ulang: `minggu = 5,24e9 / (tok_s x 39.000 detik x 2 sesi)`. Kalau ternyata
-terlalu lambat, turunkan `max_steps` (mis. 6.000 = 3,1 miliar token, masih di atas rasio
-Chinchilla ~20 token/parameter) daripada mengecilkan model.
+Real throughput on 2x T4 has not been measured yet. The first session records `tok_s` in `log.jsonl`;
+from that, recompute: `weeks = 5.24e9 / (tok_s x 39,000 seconds x 2 sessions)`. If it turns out
+too slow, lower `max_steps` (e.g. 6,000 = 3.1 billion tokens, still above the Chinchilla ratio
+of ~20 tokens/parameter) rather than shrinking the model.
 
-Satu kemungkinan lagi: kalau kuota Kaggle ternyata menghitung T4x2 sebagai dua kali jam
-GPU, ubah jadwal `pretrain.yml` ke sekali seminggu.
+One more possibility: if the Kaggle quota turns out to count T4x2 as double GPU hours, change the
+`pretrain.yml` schedule to once a week.
 
-## Kawi-20M (ablasi)
+## Kawi-20M (ablation)
 
-`configs/kawi-20m.yaml`: dim 384, 6 layer, 6 head (2 KV), konteks 1024, 21,73 juta parameter,
-3.000 step x 262.144 token (~0,8 miliar). Model kecil ini kutiupakai untuk menguji satu
-perubahan resep per sesi — kalau hasilnya buruk, kerugiannya murah.
+`configs/kawi-20m.yaml`: dim 384, 6 layers, 6 heads (2 KV), context 1024, 21.73 million parameters,
+3,000 steps x 262,144 tokens (~0.8 billion). I use this small model to test one recipe change per
+session — if the result is bad, the loss is cheap.
 
-## Evaluasi
+## Evaluation
 
-Rinciannya di [evaluation.md](evaluation.md): bpb per sumber, HumanEval/MBPP pass@k
-berbasis eksekusi, golden set SE, dan gerbang rilis (`kawi gate`) yang juga menolak
-rilis bila pass@1 turun.
+Details in [evaluation.md](evaluation.md): bpb per source, execution-based HumanEval/MBPP pass@k,
+the SE golden set, and the release gate (`kawi gate`) which also rejects
+a release if pass@1 drops.
