@@ -50,7 +50,14 @@ if not os.environ.get("HF_TOKEN"):
     else:  # fallback: secret Kaggle yang di-attach manual
         from kaggle_secrets import UserSecretsClient
 
-        os.environ["HF_TOKEN"] = UserSecretsClient().get_secret("HF_TOKEN")
+        try:
+            os.environ["HF_TOKEN"] = UserSecretsClient().get_secret("HF_TOKEN")
+        except Exception as exc:  # HTTP 400 kalau secret tidak ter-attach ke kernel ini
+            raise SystemExit(
+                "HF_TOKEN tidak tersedia: attach dataset kawi-creds ke kernel "
+                "(kernel-metadata.json dataset_sources) ATAU tambah secret "
+                "HF_TOKEN via Add-ons > Secrets dan centang attach ke kernel ini."
+            ) from exc
 
 import json  # noqa: E402
 import threading  # noqa: E402
