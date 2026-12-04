@@ -34,22 +34,9 @@ jobs:
             echo "Secrets KAGGLE_USERNAME / KAGGLE_API_TOKEN belum diisi." >> "$GITHUB_STEP_SUMMARY"; exit 1
           fi
       - run: pip install kaggle
-      - name: Siapkan dataset kredensial HF
-        env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
-        run: |
-          if [ -z "$HF_TOKEN" ]; then echo "Secret HF_TOKEN kosong." >> "$GITHUB_STEP_SUMMARY"; exit 1; fi
-          d=/tmp/kawi-creds && mkdir -p "$d"
-          printf '%s' "$HF_TOKEN" > "$d/hf_token.txt"
-          cat > "$d/dataset-metadata.json" <<EOF
-          {"title": "kawi-creds", "id": "${KAGGLE_USERNAME}/kawi-creds", "licenses": [{"name": "CC0-1.0"}]}
-          EOF
-          if kaggle datasets create -p "$d" --dir-mode zip 2>/dev/null; then
-            echo "Dataset kawi-creds dibuat."
-          else
-            kaggle datasets version -p "$d" -m "update token" --dir-mode zip
-          fi
-
+      # HF token tidak di-upload sebagai dataset Kaggle. Kernel membaca dari
+      # Kaggle Secrets: user harus menambah secret bernama HF_TOKEN di
+      # kaggle.com -> Settings -> Secrets (Secrets di-attach otomatis ke kernel).
       - name: Push kernel
         run: |
           d=kaggle/prepare

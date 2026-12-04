@@ -49,6 +49,7 @@ kawi prepare    # bersihkan + tokenisasi korpus ke shard biner
 kawi prep-sft   # bersihkan data instruksi (dedup + cek kontaminasi golden set)
 kawi train      # pretraining / SFT dari config YAML
 kawi eval       # bits-per-byte (total & per sumber data) + golden set
+kawi eval-mc    # pilihan ganda (MMLU-Indo / bebasUTBK dan tugas lokal): akurasi & perplexity
 kawi eval-code  # HumanEval / MBPP / tugas lokal: eksekusi unit test, pass@k
 kawi gate       # bandingkan hasil eval kandidat vs rilis sebelumnya
 kawi export     # ekspor checkpoint ke format Hugging Face (Llama)

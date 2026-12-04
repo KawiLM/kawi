@@ -73,8 +73,6 @@ def load_config(path: str | Path) -> tuple[KawiConfig, TrainConfig]:
                 found[str(p)] = int(json.loads(p.read_text())["vocab_size"])
         if not found:
             if meta.parent.exists() or tok_meta.parent.exists():
-                # Shard/tokenizer sudah disiapkan tetapi meta hilang: tanpa guard ini
-                # vocab_size senyap jatuh ke default dan model dilatih dengan ukuran salah.
                 raise SystemExit(
                     f"vocab_size: auto tetapi tidak ada meta di {meta} maupun {tok_meta}. "
                     "Jalankan kawi prepare/tokenizer ulang agar meta dibuat, atau set "
@@ -220,7 +218,9 @@ def save_checkpoint(path: Path, model, optimizer, scaler, step: int, mcfg: KawiC
 
 
 def load_model(path: str | Path, device: str = "cpu") -> tuple[Kawi, dict]:
-    ck = torch.load(path, map_location=device, weights_only=False)
+    # weights_only=True: checkpoint hanya berisi tensor + tipe primitif bawaan,
+    # tidak perlu unpickling sembarang objek (mitigasi pickle deserialization).
+    ck = torch.load(path, map_location=device, weights_only=True)
     model = Kawi(KawiConfig.from_dict(ck["model_config"]))
     model.load_state_dict(ck["model"])
     # best.pt disimpan fp16; eval di CPU memakai fp32 (bobot kembali penuh presisi)
@@ -279,7 +279,7 @@ def train(mcfg: KawiConfig, tc: TrainConfig, resume: bool = False) -> dict:
                 "untuk sengaja memulai dari nol."
             )
     if resume and ckpt_path.exists():
-        ck = torch.load(ckpt_path, map_location=device, weights_only=False)
+        ck = torch.load(ckpt_path, map_location=device, weights_only=True)
         check_resume_compatible(ck, mcfg, tc.tokenizer)
         model.load_state_dict(ck["model"])
         optimizer.load_state_dict(ck["optimizer"])
@@ -290,7 +290,7 @@ def train(mcfg: KawiConfig, tc: TrainConfig, resume: bool = False) -> dict:
         if master:
             print(f"lanjut dari step {step}")
     elif tc.init_from:
-        ck = torch.load(tc.init_from, map_location=device, weights_only=False)
+        ck = torch.load(tc.init_from, map_location=device, weights_only=True)
         model.load_state_dict(ck["model"])
         if master:
             print(f"inisialisasi dari {tc.init_from}")
@@ -407,9 +407,12 @@ def train(mcfg: KawiConfig, tc: TrainConfig, resume: bool = False) -> dict:
             best_val = last_val
             save_checkpoint(out / "best.pt", raw_model, None, None, step, mcfg, tc, {"val_loss": last_val},
                             half_weights=True)
-    _save()
-    if tc.mode == "sft" and master:
-        save_checkpoint(out / "best.pt", raw_model, None, None, step, mcfg, tc, {}, half_weights=True)
+    # Checkpoint NaN tidak boleh menimpa ckpt.pt/best.pt (atau terunggah ke HF):
+    # langsung berhenti tanpa menyimpan agar checkpoint terakhir yang sehat tetap utuh.
+    if stop_reason != "nan":
+        _save()
+        if tc.mode == "sft" and master:
+            save_checkpoint(out / "best.pt", raw_model, None, None, step, mcfg, tc, {}, half_weights=True)
     if log:
         log.close()
     if ddp:

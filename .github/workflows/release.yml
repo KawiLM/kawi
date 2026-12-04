@@ -19,13 +19,12 @@ on:
         default: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      HF_TOKEN: ${{ secrets.HF_TOKEN }}
       DATA_REPO: ${{ vars.KAWI_DATA_REPO || 'KawiLM/kawi-corpus' }}
       CKPT_REPO: ${{ inputs.stage == 'base' && (vars.KAWI_CKPT_REPO || 'KawiLM/kawi-100m-ckpt') || (vars.KAWI_SFT_CKPT_REPO || 'KawiLM/kawi-100m-instruct-v2-ckpt') }}
       RELEASE_REPO: ${{ inputs.stage == 'base' && 'KawiLM/kawi-100m' || 'KawiLM/kawi-100m-instruct' }}
@@ -34,6 +33,8 @@ jobs:
       STAGE: ${{ inputs.stage }}
     steps:
       - name: Cek secrets
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
           [ -n "$HF_TOKEN" ] || { echo "Secret HF_TOKEN belum diisi." >> "$GITHUB_STEP_SUMMARY"; exit 1; }
       - uses: actions/checkout@v4
@@ -44,9 +45,12 @@ jobs:
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install -e ".[hub]"
-          git clone --depth 1 https://github.com/ggml-org/llama.cpp /tmp/llama.cpp
+          # Pin ke commit supaya GGUF exporter tidak berubah diam-diam.
+          git clone https://github.com/ggml-org/llama.cpp /tmp/llama.cpp && git -C /tmp/llama.cpp checkout 72a780e6a6b5e64aee96379f67765760003d7948
           pip install /tmp/llama.cpp/gguf-py sentencepiece
       - name: Unduh checkpoint, tokenizer, dan eval rilis sebelumnya
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
           python - <<'PY'
           import os
@@ -80,6 +84,8 @@ jobs:
             --version "$VERSION" --data-repo "$DATA_REPO" --out artifacts/hf/README.md
           ls -la artifacts/hf
       - name: Unggah ke Hugging Face
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
           python - <<'PY'
           import os
