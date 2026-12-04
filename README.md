@@ -69,6 +69,30 @@ To run the tests:
 python -m pytest -q
 ```
 
+## ONNX export (Kawi Live pipeline)
+
+`scripts/export_onnx.py` converts any Kawi checkpoint into a browser-ready ONNX bundle:
+
+```
+pip install -e ".[dev]"   # pulls onnx + onnxruntime
+python scripts/export_onnx.py --ckpt artifacts/tiny/run/best.pt --out artifacts/tiny/onnx
+```
+
+Pipeline: `ckpt.pt` → `model.safetensors` (HF layout) → `model.onnx` (opset 17,
+dynamic batch/seq, KV-cache `past_key_values`/`present` I/O following the HF ONNX
+naming convention) → `model_int8.onnx` (dynamic int8 weight quantization).
+The CLI prints a JSON manifest with all artifact paths and the checkpoint step.
+
+Status: the **export pipeline is complete and CI-tested**. Tests
+(`tests/test_export_onnx.py`) export a randomly-initialized 2-layer/dim-64 model and
+assert torch vs onnxruntime logits match (atol 1e-3) for prefill and multi-step
+KV-cache decoding, plus an int8-quantized end-to-end run — no real checkpoint needed.
+
+**The Kawi Live web demo ships when a trained checkpoint exists** (pretraining in
+progress). Note for the browser (onnxruntime-web WASM) path: dynamic int8 emits
+`MatMulInteger`, which some WASM builds cannot load — if that happens, re-quantize as
+static QDQ int8 with a calibration set (the approach used in aksara-vision).
+
 ## Structure
 
 The main directory tree of the repo, so you know where to start reading:
