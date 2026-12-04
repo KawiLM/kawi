@@ -9,5 +9,8 @@
   "enable_internet": true,
   "competition_sources": [],
   "kernel_sources": [],
-  "machine_shape": "NvidiaTeslaT4"
+  "machine_shape": "NvidiaTeslaT4",
+  "dataset_sources": [
+    "KAGGLE_USERNAME/kawi-creds"
+  ]
 }
