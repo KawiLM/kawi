@@ -1,0 +1,30 @@
+# Ablation A3: porsi tech 25% (dibanding baseline 15%). Selisih 10% dialihkan dari en (25->15).
+model:
+  vocab_size: auto
+  dim: 384
+  n_layers: 6
+  n_heads: 6
+  n_kv_heads: 2
+  ffn_dim: 1024
+  max_seq_len: 1024
+  tie_embeddings: true
+train:
+  mode: pretrain
+  data_dir: data/processed/pretrain
+  tokenizer: artifacts/tokenizer
+  out_dir: artifacts/kawi-20m-a3
+  micro_batch: 16
+  grad_accum: 8
+  max_steps: 3000
+  lr: 1.0e-3
+  min_lr: 1.0e-4
+  warmup_steps: 200
+  weight_decay: 0.1
+  eval_every: 250
+  eval_tokens: 1000000
+  save_every: 250
+  log_every: 10
+  max_minutes: 650
+  mix: {py: 0.18, code: 0.20, git: 0.07, tech: 0.25, en: 0.15, id: 0.15}
+gate:
+  bpb_min_gain: 0.0
