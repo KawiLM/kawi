@@ -153,7 +153,10 @@ threading.Thread(target=uploader, daemon=True).start()
 n_gpu = max(torch.cuda.device_count(), 1)
 sh("nvidia-smi || true")
 t0 = time.time()
-rc = sh_rc(f"torchrun --standalone --nproc_per_node={n_gpu} -m kawi.cli train --config {run_cfg} --resume")
+# --resume hanya valid bila checkpoint sudah ada; sesi pertama (mis. smoke-run
+# config baru tanpa ckpt di HF) butuh --allow-fresh agar tidak langsung gagal.
+flags = "--resume" if (out / "ckpt.pt").exists() else "--allow-fresh"
+rc = sh_rc(f"torchrun --standalone --nproc_per_node={n_gpu} -m kawi.cli train --config {run_cfg} {flags}")
 stop.set()
 summary_path = out / "summary.json"
 summary = load_summary(summary_path, required=("step", "stop", "val_loss"), numeric=("step", "val_loss"))
