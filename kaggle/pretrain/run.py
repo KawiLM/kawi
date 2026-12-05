@@ -101,7 +101,8 @@ def load_summary(path, required=("step",), numeric=("step",)):
 
 api.create_repo(CKPT_REPO, private=True, exist_ok=True)
 data = Path(TMP) / "data"
-snapshot_download(DATA_REPO, repo_type="dataset", local_dir=data, allow_patterns=["tokenizer/*", "shards/*", "eval/golden.jsonl"])
+snapshot_download(DATA_REPO, repo_type="dataset", local_dir=data,
+                  allow_patterns=["tokenizer/*", "shards/*", "eval/golden.jsonl"])
 
 cfg = yaml.safe_load(open(CONFIG))
 out = Path(cfg["train"]["out_dir"])

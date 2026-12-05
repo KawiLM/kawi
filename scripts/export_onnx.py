@@ -216,7 +216,8 @@ def main() -> None:
     ap.add_argument("--no-quantize", action="store_true", help="skip int8 dynamic quantization")
     ap.add_argument("--tokenizer", default=None, help="optional tokenizer dir to copy into the output")
     args = ap.parse_args()
-    result = export_checkpoint(args.ckpt, args.out, opset=args.opset, quantize=not args.no_quantize, tokenizer_dir=args.tokenizer)
+    result = export_checkpoint(args.ckpt, args.out, opset=args.opset,
+                               quantize=not args.no_quantize, tokenizer_dir=args.tokenizer)
     print(json.dumps(result, indent=2))
 
 

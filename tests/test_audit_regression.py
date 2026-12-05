@@ -32,9 +32,11 @@ def test_scrub_pii_tidak_salak_kode():
 def test_dedup_ikut_menghitung_jawaban_assistant():
     """AUD-013: prompt sama tapi jawaban berbeda BUKAN duplikat."""
     a = {"messages": [{"role": "user", "content": "apa itu python?"},
-                      {"role": "assistant", "content": "python adalah ular besar yang bisa terbang sangat jauh sekali"}]}
+                      {"role": "assistant",
+                       "content": "python adalah ular besar yang bisa terbang sangat jauh sekali"}]}
     b = {"messages": [{"role": "user", "content": "apa itu python?"},
-                      {"role": "assistant", "content": "python adalah bahasa pemrograman untuk machine learning modern"}]}
+                      {"role": "assistant",
+                       "content": "python adalah bahasa pemrograman untuk machine learning modern"}]}
     kept = dedup_records([a, b], threshold=0.9)
     assert len(kept) == 2
 
