@@ -9,6 +9,7 @@ Referensi:
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections.abc import Iterable
 
@@ -100,7 +101,8 @@ class Decontaminator:
     def _grams(self, text: str):
         w = [x.lower() for x in _WORD.findall(text)]
         for i in range(len(w) - self.n + 1):
-            yield hash(tuple(w[i : i + self.n]))  # hash Python: cepat, cukup dalam satu proses
+            # blake2b: deterministik lintas proses (hash() Python dirandom per proses)
+            yield int.from_bytes(hashlib.blake2b(" ".join(w[i : i + self.n]).encode(), digest_size=8).digest(), "big")
 
     def __len__(self) -> int:
         return len(self.grams)

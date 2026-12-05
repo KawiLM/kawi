@@ -251,12 +251,12 @@ def cmd_generate(a) -> int:
 
         # isi bagian tengah: model melihat kode sebelum (--prompt) dan sesudah (--suffix) kursor
         ids = [BOS, FIM_PREFIX, *tok.encode(a.prompt), FIM_SUFFIX, *tok.encode(a.suffix), FIM_MIDDLE]
-        out = model.generate(torch.tensor([ids]), max_new_tokens=a.max_new_tokens, temperature=a.temperature,
-                             stop_ids=(2,))
+        out = model.generate(torch.tensor([ids], device=device), max_new_tokens=a.max_new_tokens,
+                             temperature=a.temperature, stop_ids=(2,))
         print(a.prompt + tok.decode(out[0, len(ids):].tolist()) + a.suffix)
         return 0
     ids = [1, *tok.encode(a.prompt)]
-    out = model.generate(torch.tensor([ids]), max_new_tokens=a.max_new_tokens, temperature=a.temperature,
+    out = model.generate(torch.tensor([ids], device=device), max_new_tokens=a.max_new_tokens, temperature=a.temperature,
                          stop_ids=(2,))
     print(tok.decode(out[0].tolist()))
     return 0

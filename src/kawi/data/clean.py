@@ -115,6 +115,8 @@ def clean_records(
             continue
         for m in msgs:
             m["content"] = scrub_pii(m["content"])
+            if m.get("reasoning"):
+                m["reasoning"] = scrub_pii(m["reasoning"])
         reason = _valid(msgs, min_chars, max_chars, require_indonesian)
         if reason:
             stats[reason] = stats.get(reason, 0) + 1
