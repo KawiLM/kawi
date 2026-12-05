@@ -3,6 +3,9 @@
 ## [Unreleased] - 0.3.2.dev0
 
 ### Dirilis
+- **KawiLM/kawi-tiny publik** (model repo, MIT): checkpoint validasi pipeline 2.15M params
+  (60 langkah, 2×T4 DDP, 3.3 menit) — val_loss 7.90, bpb 3.21 (id 2.85), card jujur +
+  eval.json/summary.json/log.jsonl. Ini artefak publik pertama project.
 - **KawiLM/kawi-corpus kini publik** (11.73B token train+val, 12.09M dokumen, 44.45 GB teks,
   12 part, ODC-By 1.0) + dataset card dengan statistik per-part nyata dari meta_*.json.
 - **KawiLM/kawi-tokenizer publik** (BPE 32k) + tokenizer card; link di tokenizer-lab
