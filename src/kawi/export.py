@@ -10,7 +10,13 @@ import json
 import shutil
 from pathlib import Path
 
-from kawi.tokenizer import CHAT_TEMPLATE, SPECIAL_TOKENS
+from kawi.tokenizer import CHAT_TEMPLATE, END, SPECIAL_TOKENS
+
+# Guard: id EOS akhir (<|end|>) harus selalu cocok dengan urutan SPECIAL_TOKENS.
+# Sebelumnya dipakai SPECIAL_TOKENS.index("<|end|>") yang diam-diam salah bila urutan berubah.
+assert SPECIAL_TOKENS.index("<|end|>") == END, (
+    f"id <|end|> berubah: SPECIAL_TOKENS.index={SPECIAL_TOKENS.index('<|end|>')} vs END={END}"
+)
 
 
 def hf_config(cfg) -> dict:
@@ -32,7 +38,7 @@ def hf_config(cfg) -> dict:
         "mlp_bias": False,
         "tie_word_embeddings": cfg.tie_embeddings,
         "bos_token_id": cfg.bos_id,
-        "eos_token_id": [cfg.eos_id, SPECIAL_TOKENS.index("<|end|>")],
+        "eos_token_id": [cfg.eos_id, END],
         "pad_token_id": cfg.pad_id,
         "torch_dtype": "float32",
     }

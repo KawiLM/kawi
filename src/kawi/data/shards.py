@@ -155,6 +155,9 @@ def build_shards(
         raise ValueError("vocab_size > 65535 tidak muat di uint16")
     rng = np.random.default_rng(seed)
     stats: dict = {}
+    # fertility per "bahasa"/jenis dokumen (kunci = doc["lang"] jika ada, else `kind`);
+    # fertility per sumber terlihat dari meta_<part>.json masing-masing part.
+    fert: dict[str, dict] = {}
     t0 = time.monotonic()
     writers = {s: ShardWriter(out_dir, s, shard_tokens, prefix) for s in ("train", "val")}
     batch: list[dict] = []
@@ -186,7 +189,13 @@ def build_shards(
         encoded = iter(tokenizer.encode_batch(flat))
         for d, s, segs in zip(batch, splits, segs_all, strict=True):
             ids = segments_to_ids(segs, lambda texts: [next(encoded) for _ in texts])
-            writers[s].add([1, *ids, 2], len(d["text"].encode("utf-8")))
+            n_bytes = len(d["text"].encode("utf-8"))
+            writers[s].add([1, *ids, 2], n_bytes)
+            key = str(d.get("lang") or kind)
+            f = fert.setdefault(key, {"docs": 0, "tokens": 0, "bytes": 0})
+            f["docs"] += 1
+            f["tokens"] += len(ids) + 2  # +BOS/EOS
+            f["bytes"] += n_bytes
         i += len(batch)
         batch.clear()
 
@@ -224,6 +233,13 @@ def build_shards(
         "fim_rate": fim_rate,
         "fim_docs": n_fim,
         "filter": stats,
+        "fertility": {
+            key: {
+                **f,
+                "tokens_per_byte": round(f["tokens"] / f["bytes"], 4) if f["bytes"] else None,
+            }
+            for key, f in fert.items()
+        },
         "train": writers["train"].summary(),
         "val": writers["val"].summary(),
     }

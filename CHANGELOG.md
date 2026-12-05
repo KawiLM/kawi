@@ -2,6 +2,19 @@
 
 ## [Unreleased] - 0.3.2.dev0
 
+### Diperbaiki (audit Desember 2026)
+- **train.py**: eval final + update `best.pt` kini juga berjalan saat training selesai
+  normal di `max_steps` (sebelumnya val_loss final tidak pernah dihitung dan `best.pt`
+  bisa stale); `dist.barrier()` setelah eval agar rank DDP lain tidak berjalan terlalu
+  jauh saat rank 0 mengevaluasi.
+- **export.py**: id EOS akhir kini memakai konstanta `END` + assertion — sebelumnya
+  `SPECIAL_TOKENS.index("<|end|>")` yang diam-diam salah bila urutan token berubah.
+- **shards.py**: `meta_<part>.json` kini mencatat **fertility per bahasa/jenis dokumen**
+  (`tokens`, `bytes`, `docs`, `tokens_per_byte`) — memenuhi checklist F1; fertility per
+  sumber terlihat dari meta tiap part.
+- **docs**: roadmap diperbarui (ToU StarCoderData accepted Desember 2026, referensi
+  `docs/_deferred/` dihapus), `docs/experiments/` dibuat sebagai tempat hasil ablasi F2.
+
 ### Dirilis
 - **KawiLM/kawi-tiny publik** (model repo, MIT): checkpoint validasi pipeline 2.15M params
   (60 langkah, 2×T4 DDP, 3.3 menit) — val_loss 7.90, bpb 3.21 (id 2.85), card jujur +

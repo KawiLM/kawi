@@ -368,7 +368,7 @@ def train(mcfg: KawiConfig, tc: TrainConfig, resume: bool = False) -> dict:
             print(json.dumps(rec))
             log.write(json.dumps(rec) + "\n")
             log.flush()
-        if val_loader is not None and master and (step % tc.eval_every == 0 or step == tc.max_steps):
+        if val_loader is not None and master and step % tc.eval_every == 0:
             last_val = evaluate(raw_model, val_loader, tc.micro_batch, tc.eval_tokens, device, ctx)
             rec = {"step": step, "val_loss": round(last_val, 4)}
             print(json.dumps(rec))
@@ -378,6 +378,10 @@ def train(mcfg: KawiConfig, tc: TrainConfig, resume: bool = False) -> dict:
                 best_val = last_val
                 save_checkpoint(out / "best.pt", raw_model, None, None, step, mcfg, tc, {"val_loss": last_val},
                                 half_weights=True)
+            if ddp:
+                # rank 0 mengevaluasi & menyimpan best.pt sementara rank lain menunggu;
+                # barrier mencegah rank lain kelebihan jauh di all-reduce berikutnya.
+                dist.barrier()
         if step % tc.save_every == 0:
             _save()
         # keputusan berhenti harus sama di semua rank, kalau tidak DDP akan macet di all-reduce
@@ -397,7 +401,11 @@ def train(mcfg: KawiConfig, tc: TrainConfig, resume: bool = False) -> dict:
     # Eval final sebelum _save() supaya ckpt.pt selalu memuat best_val termutakhir,
     # juga ketika berhenti di luar jadwal (batas waktu / NaN) — urutan eval sebelum
     # save pada step yang sama dijaga, perilaku eval_every == save_every tak berubah.
-    if val_loader is not None and master and stop_reason != "max_steps":
+    # Eval final TIDAK TERGANTUNG alasan berhenti (max_steps maupun time_budget):
+    # tanpa ini, training yang selesai normal di max_steps tidak pernah di-eval
+    # dan best.pt bisa stale. Hanya NaN yang dilewati — ckpt tetap tidak ditimpa
+    # pada kejadian NaN (lihat guard di bawah).
+    if val_loader is not None and master and stop_reason != "nan":
         last_val = evaluate(raw_model, val_loader, tc.micro_batch, tc.eval_tokens, device, ctx)
         rec = {"step": step, "val_loss": round(last_val, 4)}
         print(json.dumps(rec))
@@ -407,6 +415,9 @@ def train(mcfg: KawiConfig, tc: TrainConfig, resume: bool = False) -> dict:
             best_val = last_val
             save_checkpoint(out / "best.pt", raw_model, None, None, step, mcfg, tc, {"val_loss": last_val},
                             half_weights=True)
+        if ddp and val_loader is not None:
+            # sinkronkan semua rank setelah eval final rank 0, sebelum _save() & exit
+            dist.barrier()
     # Checkpoint NaN tidak boleh menimpa ckpt.pt/best.pt (atau terunggah ke HF):
     # langsung berhenti tanpa menyimpan agar checkpoint terakhir yang sehat tetap utuh.
     if stop_reason != "nan":

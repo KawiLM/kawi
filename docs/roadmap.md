@@ -18,11 +18,14 @@ reason for each decision is in [PLAN.md](PLAN.md).
 - [x] Kaggle + GitHub Actions + Hugging Face automation; end-to-end CI smoke test
 
 Gate: CI green, all tests pass, NumPy autograd identical to PyTorch. **Passed** — the external
-audit by four parties is complete and its main findings are fixed (the rest are deferred in `docs/_deferred/`).
+audit by four parties is complete and its main findings are fixed. A follow-up independent audit
+(December 2026) found two training/export bugs — final eval skipped at `max_steps`, and a fragile
+EOS id in the HF export — both fixed in `train.py` / `export.py`; per-source & per-language
+tokenizer fertility is now recorded in `meta_<part>.json`.
 
 ## F1. Data & tokenizer (active phase)
 
-- [ ] Accept the StarCoderData Terms of Use on Hugging Face
+- [x] Accept the StarCoderData Terms of Use on Hugging Face (accepted December 2026; gated access verified)
 - [ ] Run `prepare-data` per part, one at a time: `py-p00` (trains the tokenizer) ->
       `code-p00` -> `git-p00` -> `tech-p00` -> `en-p00` -> `id-p00` -> the rest (`tech-p01` etc.)
 - [ ] Record tokenizer fertility (tokens per byte) per source and per programming language
@@ -32,8 +35,8 @@ audit by four parties is complete and its main findings are fixed (the rest are 
 Gate: >= 6 billion train tokens available in every `mix` source (`py`, `code`, `git`, `tech`, `en`, `id`); Python code fertility
 <= 0.35 tokens/byte; no special tokens inside the data.
 
-F1 risk: the StarCoderData Terms of Use on Hugging Face have not been accepted yet. Without
-that, F1 cannot start; there is no shortcut to the next phase.
+F1 risk (resolved): the StarCoderData Terms of Use were accepted on Hugging Face in December 2026;
+gated read access is verified. The remaining cost is session time: each part is one Kaggle CPU session.
 
 ## F2. Kawi-20M ablation
 

@@ -40,7 +40,8 @@ Karakter Kawi sebagai engineer:
 
 - **F0 Fondasi: selesai.** Autograd NumPy teruji identik dengan PyTorch, arsitektur dan
   pipeline siap. Audit eksternal dari empat pihak sudah selesai; temuan yang bisa diperbaiki
-  sudah beres, sisanya (butuh GPU) kutunda di [docs/_deferred/](_deferred/).
+  sudah beres, sisanya (butuh GPU) kutunda sampai sesi Kaggle GPU pertama (direkam di log
+  evaluasi `eval/results/`).
 - **F1 Data & tokenizer: fase aktif.** Persetujuan Terms of Use StarCoderData di Hugging Face
   adalah gerbang pertamanya.
 - **F2-F4 Ablasi, base, dan instruct: tahap jangka menengah.** Dimulai setelah gerbang F1
