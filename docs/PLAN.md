@@ -19,7 +19,7 @@ kemampuan, strategi teknis, dan cara mengukur kemajuan. Tahapan per fase ada di
 | Pengembang | aryasep-a |
 | Lisensi | Kode: MIT. Bobot model: Apache-2.0 |
 | Status | v0.3.2.dev0 — F0 (fondasi) selesai dan teraudit; fase aktif F1 (data & tokenizer); pretraining belum dimulai |
-| Slogan | "Engineering intelligence, built from first principles." / "Kecerdasan engineering, dibangun dari dasar." |
+| Slogan | "From poet to machine." / "Dari penyair, jadi mesin." |
 
 **Kawi adalah model, bukan produk.** Kawi bukan aplikasi chat, bukan kumpulan script atau
 automasi, bukan wrapper API AI pihak ketiga, dan bukan fine-tune dari model orang lain. Semua

@@ -10,35 +10,38 @@ tampil: nama, suara, logo, warna, tipografi, ikon, dan fotografi.
 | | |
 |---|---|
 | Nama | **Kawi** (ditulis huruf kecil di logo: `kawi`) |
-| Arti nama | Dari *kavi* (Sanskerta): orang yang menguasai bahasa sedalam-dalamnya — penyair, perumus. Lihat §1b. |
+| Arti nama | Dari *kawi* (bahasa Jawa, KBBI): penyair, pujangga. Lihat §1b. |
 | Kategori | General-Purpose Engineering Intelligence Model |
-| Slogan EN | Engineering intelligence, built from first principles. |
-| Slogan ID | Kecerdasan engineering, dibangun dari dasar. |
+| Slogan EN | **From poet to machine.** |
+| Slogan ID | Dari penyair, jadi mesin. |
 | Janji | Setiap jawaban bisa diperiksa: kode yang jalan, test yang lolos, angka yang bisa diulang. |
 | Karakter | Engineer senior yang tenang: teliti, jujur soal batas, menjelaskan alasan, tidak pamer |
 
 ## 1b. Filosofi nama
 
-**Kavi** dalam Sanskerta berarti penyair, perumus, orang bijak — orang yang menguasai bahasa
-sedalam-dalamnya. Setiap disiplin punya *kavi*-nya sendiri: penyair menulis bait,
-mathematician menulis bukti, engineer menulis kode. Yang menyatukan mereka satu hal:
-**bahasa yang ditulis dengan presisi.**
+**Kawi** adalah kata Jawa (masuk KBBI) untuk **penyair, pujangga, pengarang**. Dulu, orang
+yang disebut *kawi* adalah orang yang paling mahir memakai bahasa: menyusun kata sampai
+enak dibaca, tepat maknanya, dan diingat orang. Kawi juga nama **aksara** dan **bahasa**
+tertua Nusantara — akar dari aksara Jawa, Bali, Sunda, sampai Bugis.
 
-Kawi adalah model yang belajar menjadi *kavi* untuk bahasa rekayasa — kode, penjelasan,
-desain sistem — dengan tiga keyakinan:
+Slogannya satu kalimat: **from poet to machine** — dari penyair, jadi mesin. Dulu bahasa
+terbaik diolah manusia; sekarang model yang dilatih dari nol belajar mengolahnya sendiri.
 
-1. **Bahasa adalah teknologi tertua.** Sebelum ada compiler, ada cara manusia merumuskan
-   pikiran supaya bisa dipahami, diulang, dan diperiksa orang lain. Menulis dengan presisi
-   adalah engineering juga.
-2. **Ditulis dari nol.** Seorang *kavi* tidak menyalin karya orang lain dan mengaku menulis.
+Tiga keyakinan di baliknya:
+
+1. **Bahasa adalah teknologi tertua.** Sebelum ada compiler, manusia sudah merumuskan
+   pikiran dengan kata supaya bisa dipahami, diulang, dan diperiksa. Kawi menganggap
+   menulis dengan presisi sebagai engineering juga.
+2. **Ditulis dari nol.** Seorang *kawi* tidak menyalin karya orang lain dan mengaku menulis.
    Kawi dilatih dari fondasi: bobot sendiri, tokenizer sendiri, data berlisensi jelas —
    tanpa distilasi, tanpa bobot pretrained.
-3. **Ukur, jangan menebak.** Karya *kavi* diuji pembacaannya; kode Kawi diuji eksekusinya.
+3. **Ukur, jangan menebak.** Karya *kawi* diuji pembacaannya; kode Kawi diuji eksekusinya.
    Setiap klaim harus bisa diulang siapa pun, kapan pun.
 
-Nama ini tidak terikat pada bangsa, suku, atau negara tertentu — presisi bahasa adalah milik
-semua orang. Logonya, huruf "Ka", dibaca sederhana: huruf pertama dari sebuah bahasa yang
-ditulis sendiri dari nol.
+Logonya, huruf "Ka", dibaca sederhana: huruf pertama dari sebuah bahasa yang ditulis
+sendiri dari nol. Nama ini tidak terikat bangsa atau negara tertentu — presisi bahasa milik
+semua orang, dan ceritanya (dari penyair ke mesin) bisa dimengerti siapa saja tanpa perlu
+tahu sejarah Nusantara.
 
 Keluarga model:
 
