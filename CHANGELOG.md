@@ -2,6 +2,12 @@
 
 ## [Unreleased] - 0.3.2.dev0
 
+### Dirilis
+- **KawiLM/kawi-corpus kini publik** (11.73B token train+val, 12.09M dokumen, 44.45 GB teks,
+  12 part, ODC-By 1.0) + dataset card dengan statistik per-part nyata dari meta_*.json.
+- **KawiLM/kawi-tokenizer publik** (BPE 32k) + tokenizer card; link di tokenizer-lab
+  README/index/app.js diarahkan ke artefak yang benar.
+
 ### Diubah
 - **Rebranding lengkap: Lauca → Kawi.** Paket `lauca` → `kawi` (`src/kawi/`), CLI `lauca` →
   `kawi`, class `LaucaConfig`/`KawiConfig` dsb., config `lauca-*.yaml` → `kawi-*.yaml`,
