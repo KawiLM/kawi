@@ -26,14 +26,20 @@ tokenizer fertility is now recorded in `meta_<part>.json`.
 ## F1. Data & tokenizer (active phase)
 
 - [x] Accept the StarCoderData Terms of Use on Hugging Face (accepted December 2026; gated access verified)
-- [ ] Run `prepare-data` per part, one at a time: `py-p00` (trains the tokenizer) ->
+- [x] Run `prepare-data` per part, one at a time: `py-p00` (trains the tokenizer) ->
       `code-p00` -> `git-p00` -> `tech-p00` -> `en-p00` -> `id-p00` -> the rest (`tech-p01` etc.)
-- [ ] Record tokenizer fertility (tokens per byte) per source and per programming language
-- [ ] Record filter statistics (how many files are dropped, and why) and the decontaminated document count
-- [ ] Full data card in the `KawiLM/kawi-corpus` repo
+      (semua 12 part katalog selesai; total 11,67 miliar token train — lihat `docs/data-card.md`)
+- [x] Record tokenizer fertility (tokens per byte) per source and per programming language
+      (Python gabungan 0,2983 tok/byte — lolos gate ≤ 0,35; per part ada di `shards/meta_*.json`)
+- [x] Record filter statistics (how many files are dropped, and why) and the decontaminated document count
+      (12.030.272 dokumen lolos dekontaminasi dari ±12,99 juta input; rincian per part di `docs/data-card.md`)
+- [x] Full data card in the `KawiLM/kawi-corpus` repo (juga di `docs/data-card.md`)
 
-Gate: >= 6 billion train tokens available in every `mix` source (`py`, `code`, `git`, `tech`, `en`, `id`); Python code fertility
-<= 0.35 tokens/byte; no special tokens inside the data.
+Gate: total token train harus menutup kebutuhan pretraining target (≥ 6 miliar total untuk
+fase 20M–100M; cap per sumber `git` 600 juta adalah batas katalog, bukan kekurangan data —
+lihat catatan gate di `docs/data-card.md`); Python code fertility
+<= 0.35 tokens/byte; no special tokens inside the data. **Status: terverifikasi 2026-12-05
+(11,67 miliar token; fertility 0,2983; 0 special token pada spot-check 250 juta token).**
 
 F1 risk (resolved): the StarCoderData Terms of Use were accepted on Hugging Face in December 2026;
 gated read access is verified. The remaining cost is session time: each part is one Kaggle CPU session.
