@@ -16,8 +16,8 @@ _MANY_NL = re.compile(r"\n{3,}")
 # Pola PII sederhana. Jangan anggap ini lengkap: tetap kurasi manual.
 PII_PATTERNS = [
     (re.compile(r"\b\d{16}\b"), "[NIK]"),
-    (re.compile(r"(?:\+62|62|0)8\d{8,11}\b"), "[TELEPON]"),
-    (re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"), "[EMAIL]"),
+    (re.compile(r"(?<!\d)(?:\+62|62|0)8\d{8,11}\b"), "[TELEPON]"),
+    (re.compile(r"[\w.+-]+@[\w-]+\.[A-Za-z]{2,}\b"), "[EMAIL]"),
 ]
 
 
@@ -70,7 +70,7 @@ def to_messages(record: dict, system: str | None = None) -> list[dict]:
         if m.get("role") not in {"system", "user", "assistant"}:
             raise ValueError(f"role tidak valid: {m.get('role')!r}")
         # jawaban sering berisi blok kode: indentasi harus tetap utuh
-        m["content"] = strip_special(normalize_text(str(m.get("content", "")), code=True))
+        m["content"] = strip_special(normalize_text(str(m.get("content") or ""), code=True))
         if m.get("reasoning"):
             m["reasoning"] = strip_special(normalize_text(str(m["reasoning"]), code=True))
 

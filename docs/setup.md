@@ -73,7 +73,7 @@ kawi eval-code --ckpt artifacts/kawi-100m-sft/best.pt --tasks humaneval,mbpp \
 ```
 
 Note the comment on the `kawi train` line above: use `ckpt.pt`, not `best.pt`. The SFT
-data format is described in [data/README.md](../data/README.md). Upload `ckpt.pt` + `eval.json`
+data format is described in [data/README.md](../data/README.md). Upload `best.pt` + `eval.json`
 to `KawiLM/kawi-100m-instruct-v2-ckpt`, then run `release` with stage `instruct`.
 
 ## 6. Kawi-20M ablation

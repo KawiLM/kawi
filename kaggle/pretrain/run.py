@@ -101,7 +101,7 @@ def load_summary(path, required=("step",), numeric=("step",)):
 
 api.create_repo(CKPT_REPO, private=True, exist_ok=True)
 data = Path(TMP) / "data"
-snapshot_download(DATA_REPO, repo_type="dataset", local_dir=data, allow_patterns=["tokenizer/*", "shards/*"])
+snapshot_download(DATA_REPO, repo_type="dataset", local_dir=data, allow_patterns=["tokenizer/*", "shards/*", "eval/golden.jsonl"])
 
 cfg = yaml.safe_load(open(CONFIG))
 out = Path(cfg["train"]["out_dir"])
@@ -159,7 +159,7 @@ flags = "--resume" if (out / "ckpt.pt").exists() else "--allow-fresh"
 rc = sh_rc(f"torchrun --standalone --nproc_per_node={n_gpu} -m kawi.cli train --config {run_cfg} {flags}")
 stop.set()
 summary_path = out / "summary.json"
-summary = load_summary(summary_path, required=("step", "stop", "val_loss"), numeric=("step", "val_loss"))
+summary = load_summary(summary_path, required=("step", "stop", "val_loss"), numeric=("step",))
 if summary is None:
     summary = {"step": None, "stop": "unknown", "val_loss": None}
 print("mengunggah checkpoint sebelum eval ...", flush=True)
@@ -179,6 +179,10 @@ if (out / "best.pt").exists():
        f"--out {out}/eval.json || true")
     sh(f"timeout 40m kawi eval-mc --ckpt {out}/best.pt --tokenizer {data}/tokenizer --tasks mmlu-eng "
        f"--out {out}/eval.json || true")
+    golden = data / "eval" / "golden.jsonl"
+    if golden.exists():  # gate SFT (mis. indonesian_rate) hanya terisi lewat --golden
+        sh(f"timeout 40m kawi eval --ckpt {out}/best.pt --tokenizer {data}/tokenizer --data-dir {data}/shards "
+           f"--golden {golden} --out {out}/eval.json || true")
 upload(["eval.json"], f"sesi selesai: eval step {summary['step']}")
 Path("/kaggle/working").mkdir(exist_ok=True)
 for f in ("summary.json", "eval.json", "log.jsonl"):

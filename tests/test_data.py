@@ -33,16 +33,18 @@ def test_scrub_pii():
     assert "[TELEPON]" in s and "[EMAIL]" in s and "[NIK]" in s
 
 
-def _r(p):
-    return {"messages": [{"role": "user", "content": p}, {"role": "assistant", "content": "ok"}]}
+def _r(p, a="ok"):
+    return {"messages": [{"role": "user", "content": p}, {"role": "assistant", "content": a}]}
 
 
 def test_dedup_exact_and_near():
+    # Sejak AUD-013, dedup menghitung seluruh messages (prompt + jawaban):
+    # duplikat persis dibuang, prompt sama dengan jawaban berbeda dipertahankan.
     rows = [_r("Jelaskan cara kerja mesin uap secara singkat dan jelas"),
-            _r("jelaskan  cara kerja mesin uap secara singkat dan jelas"),
-            _r("Jelaskan cara kerja mesin uap secara singkat dan jelas ya"),
+            _r("Jelaskan cara kerja mesin uap secara singkat dan jelas"),
+            _r("Jelaskan cara kerja mesin uap secara singkat dan jelas", "jawaban berbeda dan cukup panjang agar beda"),
             _r("Apa ibu kota Jawa Barat?")]
-    assert len(dedup_records(rows)) == 2
+    assert len(dedup_records(rows)) == 3
 
 
 def test_contamination():

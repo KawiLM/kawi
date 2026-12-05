@@ -49,7 +49,7 @@ kawi prepare    # clean + tokenize the corpus into binary shards
 kawi prep-sft   # clean instruction data (dedup + golden-set contamination check)
 kawi train      # pretraining / SFT from a YAML config
 kawi eval       # bits-per-byte (total & per data source) + golden set
-kawi eval-mc    # multiple choice (MMLU-Indo / bebasUTBK and local tasks): accuracy & perplexity
+kawi eval-mc    # multiple choice (MMLU English CS/ML subjects & local tasks): acc & acc_norm
 kawi eval-code  # HumanEval / MBPP / local tasks: run unit tests, pass@k
 kawi gate       # compare candidate eval results against the previous release
 kawi export     # export a checkpoint to Hugging Face (Llama) format
@@ -100,8 +100,8 @@ The main directory tree of the repo, so you know where to start reading:
 ```
 src/kawi/         main library: model, tokenizer, data, train, eval, export
 configs/          YAML configs for pretraining and SFT
-data/             scripts for preparing data sources
-eval/             evaluation tasks (code, multiple choice, golden set)
+data/             data artifacts (raw, processed, eval results)
+eval/             evaluation results; eval tasks live in src/kawi/eval/
 kaggle/           kernels for prepare and pretraining on Kaggle
 scripts/          helper scripts
 docs/             documentation for architecture, evaluation, roadmap, and brand

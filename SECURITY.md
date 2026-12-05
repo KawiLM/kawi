@@ -7,6 +7,6 @@ Jika kamu menemukan kerentanan atau masalah keamanan di repositori ini, jangan b
 ## Aturan token dan kredensial
 
 - Token Hugging Face (`HF_TOKEN`) dan kredensial Kaggle **tidak boleh** masuk ke git, issue, log CI, atau dataset publik apa pun.
-- Token HF untuk kernel Kaggle dibaca dari **Kaggle Secrets** (tambahkan secret bernama `HF_TOKEN` di Kaggle → Settings → Secrets). Workflow tidak lagi membuat dataset `kawi-creds` berisi token.
+- Workflow `prepare-data`/`pretrain` membuat/memperbarui dataset Kaggle **privat** `kawi-creds` berisi `hf_token.txt` (dataset dibuat dengan `isPrivate: true`; pastikan statusnya tetap privat). Alternatif jangka panjang yang direkomendasikan: migrasi penuh ke Kaggle Secrets, lalu hapus langkah pembuatan dataset dan mount `kawi-creds` dari kedua kernel-metadata.json.
 - Kredensial Kaggle untuk GitHub Actions hanya disimpan sebagai GitHub Secrets (`KAGGLE_USERNAME`, `KAGGLE_API_TOKEN`).
 - Jika sebuah token terlanjur bocor, anggap kompromi: cabut (revoke) token tersebut di dashboard HF/Kaggle dan buat yang baru sebelum mengganti secret.

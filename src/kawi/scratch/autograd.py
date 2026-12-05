@@ -86,7 +86,16 @@ class Tensor:
 
     def __pow__(self, p: float) -> Tensor:
         out = Tensor(self.data**p, _prev=(self,))
-        out._backward = lambda: self._acc(out.grad * p * self.data ** (p - 1))
+
+        def _pow_backward() -> None:
+            base = self.data
+            # 0**p dengan p<1 berakar tak hingga: gradien dibatasi 0, bukan inf/NaN.
+            with np.errstate(divide="ignore", invalid="ignore"):
+                raw = p * base ** (p - 1)
+            grad = np.where(base == 0, 0.0, raw)
+            self._acc(out.grad * grad)
+
+        out._backward = _pow_backward
         return out
 
     def __truediv__(self, other) -> Tensor:
@@ -186,18 +195,24 @@ class Tensor:
 
     # --- backprop ---
     def backward(self) -> None:
+        # Traversal topologis ITERATIF: graf dalam tidak boleh memicu RecursionError.
         order: list[Tensor] = []
         seen: set[int] = set()
+        stack: list[tuple[Tensor, list[Tensor]]] = [(self, list(self._prev))]
+        while stack:
+            node, parents = stack[-1]
+            if id(node) in seen:
+                stack.pop()
+                continue
+            if parents:
+                p = parents.pop()
+                if id(p) not in seen:
+                    stack.append((p, list(p._prev)))
+            else:
+                seen.add(id(node))
+                order.append(node)
+                stack.pop()
 
-        def visit(t: Tensor) -> None:
-            if id(t) in seen:
-                return
-            seen.add(id(t))
-            for p in t._prev:
-                visit(p)
-            order.append(t)
-
-        visit(self)
         self.grad = np.ones_like(self.data)
         for t in reversed(order):
             t._backward()

@@ -58,7 +58,7 @@ class Source:
 
 @dataclass
 class Part:
-    kind: str  # text | code
+    kind: str  # text | code | mixed
     sources: list[Source]
     max_tokens: int = 0  # batas token train per bagian (0 = habiskan sumber)
     langid: bool = False  # filter bahasa Indonesia (hanya untuk Wikipedia/web campuran)

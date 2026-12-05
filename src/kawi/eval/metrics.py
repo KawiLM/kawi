@@ -17,7 +17,7 @@ _TABLE_ROW = re.compile(r"^\s*\|.*\|\s*$", re.MULTILINE)
 _TABLE_SEP = re.compile(r"^\s*\|?\s*:?-{3,}", re.MULTILINE)
 _THINK = re.compile(r"<\|?think\|?>.*?<\|?/think\|?>", re.DOTALL)
 _FENCE = re.compile(r"```[\w+#-]*[ \t]*\n(.*?)```", re.DOTALL)
-_PY_FENCE = re.compile(r"```(?:python|py|python3)?[ \t]*\n(.*?)```", re.DOTALL)
+_PY_FENCE = re.compile(r"```(?:python|py|python3)[ \t]*\n(.*?)```", re.DOTALL)
 
 # Enum 12 domain golden set (lihat data/README.md, bagian "Golden set").
 DOMAINS = (

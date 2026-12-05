@@ -144,5 +144,6 @@ print(json.dumps(meta, indent=2))
 api.upload_folder(folder_path=out, path_in_repo="shards", repo_id=DATA_REPO, repo_type="dataset",
                   commit_message=f"shard {PART}: {meta['train']['tokens']:,} token train")
 os.makedirs("/kaggle/working", exist_ok=True)
-json.dump(meta, open(f"/kaggle/working/meta_{PART}.json", "w"), indent=2)
+with open(f"/kaggle/working/meta_{PART}.json", "w", encoding="utf-8") as fh:
+    json.dump(meta, fh, indent=2)
 sh("du -sh " + out)

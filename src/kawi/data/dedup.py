@@ -28,7 +28,7 @@ def jaccard(a: set[str], b: set[str]) -> float:
 
 def _user_text(rec: dict) -> str:
     if "messages" in rec:
-        return "\n".join(m["content"] for m in rec["messages"] if m["role"] == "user")
+        return "\n".join(m["content"] for m in rec["messages"])
     return str(rec.get("prompt", ""))
 
 

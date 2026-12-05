@@ -64,7 +64,7 @@ class KawiOnnxWrapper(nn.Module):
         sin = m.rope_sin.index_select(0, cache_position)
 
         # k positions are 0..cache_position[-1]; all-true mask when T == 1.
-        k_pos = torch.arange(cache_position[-1] + 1, dtype=torch.int64)
+        k_pos = torch.arange(cache_position[-1] + 1, dtype=torch.int64, device=cache_position.device)
         attn_mask = (k_pos.unsqueeze(0) <= cache_position.unsqueeze(1)).to(x.dtype)  # (T, S)
 
         present = []
@@ -161,7 +161,10 @@ def quantize_int8(onnx_path: str | Path, out_path: str | Path) -> Path:
     return out_path
 
 
-def export_checkpoint(ckpt: str | Path, out_dir: str | Path, opset: int = 17, quantize: bool = True) -> dict:
+def export_checkpoint(
+    ckpt: str | Path, out_dir: str | Path, opset: int = 17, quantize: bool = True,
+    tokenizer_dir: str | Path | None = None,
+) -> dict:
     """Full pipeline: ckpt.pt -> safetensors -> ONNX (-> int8).
 
     Returns a dict of artifact paths and sizes for packaging/reporting.
@@ -181,6 +184,14 @@ def export_checkpoint(ckpt: str | Path, out_dir: str | Path, opset: int = 17, qu
     st_path = out_dir / "model.safetensors"
     save_file(sd, str(st_path), metadata={"format": "pt"})
     (out_dir / "config.json").write_text(json.dumps(hf_config(model.cfg), indent=2) + "\n")
+    if tokenizer_dir is not None:
+        import shutil
+
+        src = Path(tokenizer_dir)
+        for name in ("tokenizer.json", "tokenizer_config.json", "special_tokens_map.json", "generation_config.json"):
+            p = src / name
+            if p.exists():
+                shutil.copy(p, out_dir / name)
 
     # 2. ONNX fp32.
     onnx_path = export_onnx(model, out_dir / "model.onnx", opset=opset)
@@ -203,8 +214,9 @@ def main() -> None:
     ap.add_argument("--out", required=True, help="output directory")
     ap.add_argument("--opset", type=int, default=17)
     ap.add_argument("--no-quantize", action="store_true", help="skip int8 dynamic quantization")
+    ap.add_argument("--tokenizer", default=None, help="optional tokenizer dir to copy into the output")
     args = ap.parse_args()
-    result = export_checkpoint(args.ckpt, args.out, opset=args.opset, quantize=not args.no_quantize)
+    result = export_checkpoint(args.ckpt, args.out, opset=args.opset, quantize=not args.no_quantize, tokenizer_dir=args.tokenizer)
     print(json.dumps(result, indent=2))
 
 

@@ -217,7 +217,10 @@ def cmd_gate(a) -> int:
     def _read(p):
         return json.loads(Path(p).read_text(encoding="utf-8"))
 
-    current = _read(a.current) if a.current and Path(a.current).exists() else None
+    if a.current and not Path(a.current).exists():
+        print(f"--current {a.current} tidak ditemukan; gate tanpa pembanding regresi.")
+        raise SystemExit(2)
+    current = _read(a.current) if a.current else None
     ok, reasons = gate(_read(a.candidate), current, _load_yaml(a.rules).get("gate") if a.rules else None)
     print("LOLOS" if ok else "DITOLAK")
     for r in reasons:

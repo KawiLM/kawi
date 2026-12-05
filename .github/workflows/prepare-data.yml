@@ -45,7 +45,7 @@ jobs:
           d=/tmp/kawi-creds && mkdir -p "$d"
           printf '%s' "$HF_TOKEN" > "$d/hf_token.txt"
           cat > "$d/dataset-metadata.json" <<EOF
-          {"title": "kawi-creds", "id": "${KAGGLE_USERNAME}/kawi-creds", "licenses": [{"name": "CC0-1.0"}]}
+          {"title": "kawi-creds", "id": "${KAGGLE_USERNAME}/kawi-creds", "isPrivate": true, "licenses": [{"name": "CC0-1.0"}]}
           EOF
           if kaggle datasets create -p "$d" --dir-mode zip 2>/dev/null; then
             echo "Dataset kawi-creds dibuat."

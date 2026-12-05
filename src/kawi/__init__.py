@@ -1,4 +1,4 @@
-"""Kawi: asisten bahasa Indonesia ringan yang bisa jalan offline."""
+"""Kawi: model bahasa & kode kecil untuk Indonesia, dilatih 100% dari nol."""
 
 try:
     from importlib.metadata import PackageNotFoundError, version

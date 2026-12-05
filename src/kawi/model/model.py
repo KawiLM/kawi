@@ -139,7 +139,10 @@ class Kawi(nn.Module):
     def num_params(self) -> int:
         return sum(p.numel() for p in self.parameters())
 
-    def forward(self, idx: torch.Tensor, targets: torch.Tensor | None = None, start_pos: int = 0, kv_caches=None):
+    def forward(
+        self, idx: torch.Tensor, targets: torch.Tensor | None = None, start_pos: int = 0,
+        kv_caches=None, return_last_only: bool = True,
+    ):
         """`targets` memakai -100 untuk posisi yang diabaikan (mis. prompt saat SFT)."""
         B, T = idx.shape
         if start_pos + T > self.cfg.max_seq_len:
@@ -151,7 +154,9 @@ class Kawi(nn.Module):
             x = layer(x, cos, sin, None if kv_caches is None else kv_caches[i])
         x = self.norm(x)
         if targets is None:
-            return self.lm_head(x[:, -1:, :]), None
+            if return_last_only:
+                return self.lm_head(x[:, -1:, :]), None
+            return self.lm_head(x), None
         logits = self.lm_head(x)
         loss = F.cross_entropy(logits.float().reshape(-1, logits.size(-1)), targets.reshape(-1), ignore_index=-100)
         return logits, loss
@@ -182,9 +187,9 @@ class Kawi(nn.Module):
         """Sampling dengan KV cache. `idx`: (1, T)."""
         if idx.dim() != 2 or idx.shape[0] != 1:
             raise ValueError(f"idx harus (1, T), dapat {tuple(idx.shape)}")
-        if idx.shape[1] > self.cfg.max_seq_len:
+        if idx.shape[1] >= self.cfg.max_seq_len and max_new_tokens > 0:
             raise ValueError(
-                f"prompt {idx.shape[1]} token melebihi konteks {self.cfg.max_seq_len}; potong dulu prompt-nya"
+                f"prompt {idx.shape[1]} token sudah mencapai konteks {self.cfg.max_seq_len}; potong dulu prompt-nya"
             )
         self.eval()
         dev = next(self.parameters()).device

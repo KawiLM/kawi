@@ -75,7 +75,9 @@ def make_scorer(model, tokenizer, device: str = "cpu"):
         ctx = [BOS, *tokenizer.encode(context)]
         out = []
         for cont in continuations:
-            c = tokenizer.encode(cont) or [0]
+            c = tokenizer.encode(cont)
+            if not c:
+                raise ValueError(f"pilihan MC kosong setelah tokenisasi: {cont!r}")
             ids = (ctx + c)[-max_len:]
             n = min(len(c), len(ids) - 1)
             x = torch.tensor([ids[:-1]], device=device)

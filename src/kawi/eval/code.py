@@ -177,8 +177,15 @@ def evaluate_code(
         if k <= n_samples:
             vals = [pass_at_k(len(v), sum(v), k) for v in per_task.values()]
             summary[f"pass@{k}"] = round(float(np.mean(vals)) if vals else 0.0, 4)
-    summary["details"] = [{"task_id": tid, "passed": per_task[tid], "completion": completions[tid][0]}
-                          for tid in per_task]
+    summary["details"] = [
+        {
+            "task_id": tid,
+            "passed": per_task[tid],
+            "completion": completions[tid][0],
+            "reasons": [results[i]["reason"] for i, o in enumerate(owners) if o == tid],
+        }
+        for tid in per_task
+    ]
     return summary
 
 
