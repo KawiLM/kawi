@@ -9,7 +9,7 @@ kemampuan, strategi teknis, dan cara mengukur kemajuan. Tahapan per fase ada di
 
 | | |
 |---|---|
-| Nama | **Kawi** |
+| Nama | **Kawi** (dari *kavi*, Sanskerta: penyair, perumus — orang yang menguasai bahasa sedalam-dalamnya; filosofi lengkap di [brand/BRAND.md §1b](brand/BRAND.md)) |
 | Kategori | General-Purpose Engineering Intelligence Model |
 | Jenis | Artificial Intelligence Model: model bahasa decoder-only (transformer) yang dilatih dari nol |
 | Spesialisasi | Software Engineering, Programming, dan Computer Engineering |

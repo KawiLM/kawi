@@ -10,11 +10,35 @@ tampil: nama, suara, logo, warna, tipografi, ikon, dan fotografi.
 | | |
 |---|---|
 | Nama | **Kawi** (ditulis huruf kecil di logo: `kawi`) |
+| Arti nama | Dari *kavi* (Sanskerta): orang yang menguasai bahasa sedalam-dalamnya — penyair, perumus. Lihat §1b. |
 | Kategori | General-Purpose Engineering Intelligence Model |
 | Slogan EN | Engineering intelligence, built from first principles. |
 | Slogan ID | Kecerdasan engineering, dibangun dari dasar. |
 | Janji | Setiap jawaban bisa diperiksa: kode yang jalan, test yang lolos, angka yang bisa diulang. |
 | Karakter | Engineer senior yang tenang: teliti, jujur soal batas, menjelaskan alasan, tidak pamer |
+
+## 1b. Filosofi nama
+
+**Kavi** dalam Sanskerta berarti penyair, perumus, orang bijak — orang yang menguasai bahasa
+sedalam-dalamnya. Setiap disiplin punya *kavi*-nya sendiri: penyair menulis bait,
+mathematician menulis bukti, engineer menulis kode. Yang menyatukan mereka satu hal:
+**bahasa yang ditulis dengan presisi.**
+
+Kawi adalah model yang belajar menjadi *kavi* untuk bahasa rekayasa — kode, penjelasan,
+desain sistem — dengan tiga keyakinan:
+
+1. **Bahasa adalah teknologi tertua.** Sebelum ada compiler, ada cara manusia merumuskan
+   pikiran supaya bisa dipahami, diulang, dan diperiksa orang lain. Menulis dengan presisi
+   adalah engineering juga.
+2. **Ditulis dari nol.** Seorang *kavi* tidak menyalin karya orang lain dan mengaku menulis.
+   Kawi dilatih dari fondasi: bobot sendiri, tokenizer sendiri, data berlisensi jelas —
+   tanpa distilasi, tanpa bobot pretrained.
+3. **Ukur, jangan menebak.** Karya *kavi* diuji pembacaannya; kode Kawi diuji eksekusinya.
+   Setiap klaim harus bisa diulang siapa pun, kapan pun.
+
+Nama ini tidak terikat pada bangsa, suku, atau negara tertentu — presisi bahasa adalah milik
+semua orang. Logonya, huruf "Ka", dibaca sederhana: huruf pertama dari sebuah bahasa yang
+ditulis sendiri dari nol.
 
 Keluarga model:
 
@@ -47,10 +71,11 @@ evaluasi, dan keterbatasan. Kawi tidak pernah dipasarkan sebagai "AGI" atau "pen
 
 ### Konsep
 
-Mark berbentuk **aksara "Ka"** (dari aksara Kawi): satu lengkungan ke atas yang menurun menjadi
-batang, dengan satu kaki diagonal, ditemani **satu partikel** kecil di kiri bawah — semacam
-partikel yang baru "di-manifestasikan" oleh aksara. Bentuknya menyerupai lambda: simbol fungsi,
-akar dari autograd Kawi. Mark diletakkan di **tile lumut solid** (#5F6F3E) — membumi, tenang, tanpa gradient.
+Mark berbentuk **huruf "Ka"** — huruf pertama dari nama Kawi, dan simbol sederhana dari
+"menulis": satu lengkungan ke atas yang menurun menjadi batang, dengan satu kaki diagonal,
+ditemani **satu partikel** kecil di kiri bawah — semacam partikel yang baru
+"di-manifestasikan" oleh huruf itu. Bentuknya menyerupai lambda: simbol fungsi, akar dari
+autograd Kawi. Mark diletakkan di **tile lumut solid** (#5F6F3E) — membumi, tenang, tanpa gradient.
 
 Wordmark `kawi` memakai Space Grotesk Bold dengan tracking -2%, sudah diubah menjadi path
 sehingga tidak butuh font terpasang.
@@ -60,7 +85,7 @@ sehingga tidak butuh font terpasang.
 | Berkas | Pemakaian |
 |---|---|
 | `assets/kawi-mark.svg` | ikon utama (tile lumut): avatar GitHub/HF, favicon, ikon aplikasi |
-| `assets/kawi-mark-light.svg` | aksara lumut tanpa tile di atas latar terang |
+| `assets/kawi-mark-light.svg` | huruf lumut tanpa tile di atas latar terang |
 | `assets/kawi-mark-mono.svg` | satu warna untuk cetak, stempel, watermark |
 | `assets/kawi-logo-dark.svg` / `.png` | logo lengkap di latar gelap (slide, banner) |
 | `assets/kawi-logo-light.svg` | logo lengkap di latar terang (dokumen) |
@@ -77,7 +102,7 @@ JetBrains Mono dari [Google Fonts](https://github.com/google/fonts/tree/main/ofl
 - Ukuran minimum: mark 16 px (favicon), logo lengkap 96 px lebar.
 - Jangan memutar, meregangkan, memberi bayangan, efek neon, atau mengganti warna di luar palet.
 - Jangan menaruh logo di atas foto yang ramai tanpa panel Ink atau Paper di belakangnya.
-- Jangan memisahkan partikel dari aksara; keduanya satu kesatuan.
+- Jangan memisahkan partikel dari huruf; keduanya satu kesatuan.
 - Tile mark selalu solid Lumut; tidak ada gradient di logo.
 
 ## 4. Warna
@@ -127,7 +152,7 @@ Kode selalu ditulis dengan font mono, tidak pernah dengan font proporsional.
 
 - Ikon garis 1,5-2 px, sudut membulat kecil, mengikuti grid 24 px.
   Set ikon gratis yang cocok: [Lucide](https://lucide.dev) (ISC).
-- Motif pendukung: partikel/titik, lengkungan aksara, blok kode, diagram arsitektur.
+- Motif pendukung: partikel/titik, lengkungan huruf, blok kode, diagram arsitektur.
 - Grafik dan chart: Lumut untuk seri utama, Steel untuk pembanding, satu warna aksen hanya untuk menyorot satu titik.
 - Diagram sistem (server, database, jaringan) digambar sederhana dengan garis, bukan ilustrasi 3D.
 

@@ -21,7 +21,7 @@ for i,(p,bg) in enumerate([('kawi-mark.svg',None),('kawi-mark-light.svg',None),(
     x=1100+i*280; y=330
     if bg: d.rounded_rectangle([x,y,x+180,y+180],radius=40,fill=bg,outline='#D0D7DE',width=2)
     m=svgimg(p,180); im.paste(m,(x,y),m)
-d.text((1100,530),"Mark: tile lumut  /  aksara solid transparan  /  satu warna",font=F('Inter',22,'Medium'),fill='#5B6570')
+d.text((1100,530),"Mark: tile lumut  /  huruf solid transparan  /  satu warna",font=F('Inter',22,'Medium'),fill='#5B6570')
 # palette
 d.text((120,620),"Warna",font=F('SpaceGrotesk',40,'Bold'),fill=INK)
 pal=[('Ink','#0D1117'),('Graphite','#30363D'),('Steel','#8B949E'),('Paper','#F6F5F1'),('Lumut','#5F6F3E'),('Tanah','#8A6A4F'),('Pass','#2EA043'),('Fail','#E5484D')]

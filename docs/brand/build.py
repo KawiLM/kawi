@@ -1,6 +1,6 @@
 """Bangun aset logo Kawi (SVG + PNG).
 
-Mark = aksara "Ka" (lengkung, batang, kaki) + satu partikel di atas tile gradient.
+Mark = huruf "Ka" (lengkung, batang, kaki) + satu partikel di atas tile gradient.
 Wordmark diubah menjadi path dari Space Grotesk Bold (SIL OFL), jadi SVG tidak butuh font.
 Pakai: pip install fonttools cairosvg pillow; python docs/brand/build.py --font SpaceGrotesk.ttf
 """

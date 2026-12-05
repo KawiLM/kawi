@@ -2,6 +2,15 @@
 
 ## [Unreleased] - 0.3.2.dev0
 
+### Diubah (rebranding filosofis)
+- **Arti nama Kawi dirumuskan ulang**, universal: dari *kavi* (Sanskerta) — penyair,
+  perumus, orang yang menguasai bahasa sedalam-dalamnya. Kawi = model yang belajar menjadi
+  *kavi* untuk bahasa rekayasa. Tiga keyakinan: bahasa adalah teknologi tertua; ditulis dari
+  nol (tanpa distilasi); ukur, jangan menebak. Nama tidak terikat bangsa/suku/negara.
+- Logo (mark "Ka") tidak berubah bentuk — narasinya diperjelas: huruf pertama dari sebuah
+  bahasa yang ditulis sendiri dari nol (bukan klaim kebudayaan).
+- Dokumen: `docs/brand/BRAND.md` §1b baru + §1/§3 diperbarui, `docs/PLAN.md` tabel identitas.
+
 ### Diperbaiki (audit Desember 2026)
 - **train.py**: eval final + update `best.pt` kini juga berjalan saat training selesai
   normal di `max_steps` (sebelumnya val_loss final tidak pernah dihitung dan `best.pt`
