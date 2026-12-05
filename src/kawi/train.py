@@ -378,10 +378,11 @@ def train(mcfg: KawiConfig, tc: TrainConfig, resume: bool = False) -> dict:
                 best_val = last_val
                 save_checkpoint(out / "best.pt", raw_model, None, None, step, mcfg, tc, {"val_loss": last_val},
                                 half_weights=True)
-            if ddp:
-                # rank 0 mengevaluasi & menyimpan best.pt sementara rank lain menunggu;
-                # barrier mencegah rank lain kelebihan jauh di all-reduce berikutnya.
-                dist.barrier()
+        if ddp and val_loader is not None and step % tc.eval_every == 0:
+            # barrier WAJIB dijalankan semua rank — bukan hanya master. Kalau hanya
+            # rank 0 yang manggil, rank lain lanjut ke all-reduce/exit dan rank 0
+            # nunggu peer yang sudah pergi ("Connection closed by peer").
+            dist.barrier()
         if step % tc.save_every == 0:
             _save()
         # keputusan berhenti harus sama di semua rank, kalau tidak DDP akan macet di all-reduce
@@ -415,9 +416,10 @@ def train(mcfg: KawiConfig, tc: TrainConfig, resume: bool = False) -> dict:
             best_val = last_val
             save_checkpoint(out / "best.pt", raw_model, None, None, step, mcfg, tc, {"val_loss": last_val},
                             half_weights=True)
-        if ddp and val_loader is not None:
-            # sinkronkan semua rank setelah eval final rank 0, sebelum _save() & exit
-            dist.barrier()
+    if ddp and stop_reason != "nan":
+        # sinkronkan semua rank setelah eval final rank 0, sebelum _save() & exit.
+        # Dijalankan semua rank (di luar blok master) — lihat catatan barrier di loop.
+        dist.barrier()
     # Checkpoint NaN tidak boleh menimpa ckpt.pt/best.pt (atau terunggah ke HF):
     # langsung berhenti tanpa menyimpan agar checkpoint terakhir yang sehat tetap utuh.
     if stop_reason != "nan":
