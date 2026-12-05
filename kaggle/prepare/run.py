@@ -46,6 +46,13 @@ sys.path.insert(0, f"{TMP}/Kawi/src")
 os.chdir(f"{TMP}/Kawi")
 if not os.environ.get("HF_TOKEN"):
     token_file = Path("/kaggle/input/kawi-creds/hf_token.txt")
+    if not token_file.exists():
+        # Kaggle mengubah layout mount: dataset kini di
+        # /kaggle/input/datasets/<owner>/<slug>/<file> (terverifikasi 6 Des).
+        import glob as _glob
+
+        candidates = _glob.glob("/kaggle/input/**/hf_token.txt", recursive=True)
+        token_file = Path(candidates[0]) if candidates else token_file
     if token_file.exists():
         os.environ["HF_TOKEN"] = token_file.read_text().strip()
     else:  # fallback: secret Kaggle yang di-attach manual
